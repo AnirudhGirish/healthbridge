@@ -35,22 +35,18 @@
   };
 
   // ---------------------------------------------------------------- cookie notice
-  const CONSENT_KEY = "hb-consent";
+  // The notice is rendered by the server only until an "hb_consent" preference cookie exists,
+  // so it never appears late or shifts the page.
   function initCookieBanner() {
     const banner = document.getElementById("cookieBanner");
-    if (!banner) return;
-    let stored = null;
-    try { stored = localStorage.getItem(CONSENT_KEY); } catch (e) { /* storage blocked: show every time */ }
-    if (!stored) banner.hidden = false;
-    banner.querySelector("[data-consent]")?.addEventListener("click", () => {
-      try { localStorage.setItem(CONSENT_KEY, JSON.stringify({ essential: true, at: new Date().toISOString(), v: 1 })); } catch (e) { /* ignore */ }
+    banner?.querySelector("[data-consent]")?.addEventListener("click", () => {
+      document.cookie = "hb_consent=essential; Max-Age=31536000; Path=/; SameSite=Lax" + (location.protocol === "https:" ? "; Secure" : "");
       banner.hidden = true;
-      document.getElementById("main")?.focus({ preventScroll: true });
     });
     document.querySelectorAll("[data-cookie-settings]").forEach((a) => a.addEventListener("click", (e) => {
       e.preventDefault();
-      banner.hidden = false;
-      banner.querySelector("[data-consent]")?.focus();
+      document.cookie = "hb_consent=; Max-Age=0; Path=/";
+      window.location.reload();
     }));
   }
 

@@ -12,6 +12,16 @@ load_dotenv(os.path.join(BASE_DIR, ".env"))
 ON_VERCEL = bool(os.environ.get("VERCEL"))
 
 
+ON_PROXY_PLATFORM = any(os.environ.get(v) for v in ("RAILWAY_ENVIRONMENT", "RAILWAY_PUBLIC_DOMAIN", "VERCEL", "RENDER"))
+
+
+def _trust_proxy():
+    value = (os.environ.get("TRUST_PROXY") or "auto").strip().lower()
+    if value in ("auto", ""):
+        return ON_PROXY_PLATFORM
+    return value in ("1", "true", "yes", "on")
+
+
 def _bool(name, default=False):
     return os.environ.get(name, str(default)).strip().lower() in ("1", "true", "yes", "on")
 
@@ -37,7 +47,10 @@ class Config:
 
     # Reverse proxy (Railway, nginx): trust ONE hop of X-Forwarded-* headers. Leave off when the
     # app is reachable directly, otherwise clients could spoof their IP address.
-    TRUST_PROXY = _bool("TRUST_PROXY", False)
+    # "auto" (default): trust when running on a platform whose edge proxy every request passes through
+    # (Railway, Vercel, Render); "true"/"false" force it. Number of proxy hops: TRUST_PROXY_HOPS (default 1).
+    TRUST_PROXY = _trust_proxy()
+    TRUST_PROXY_HOPS = max(1, int(os.environ.get("TRUST_PROXY_HOPS", "1") or 1))
 
     # Live medical reference retrieval (MedlinePlus, US National Library of Medicine - free, no key)
     MEDLINEPLUS_ENABLED = _bool("MEDLINEPLUS_ENABLED", True)

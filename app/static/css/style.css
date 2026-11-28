@@ -377,12 +377,12 @@ details > summary::marker { color: var(--scrub); }
 .pw-rules li::before { content: "○ "; }
 .pw-rules li.ok { color: var(--ok); } .pw-rules li.ok::before { content: "● "; }
 
-/* cookie banner */
-.cookie-banner { position: fixed; left: 1rem; right: 1rem; bottom: 1rem; z-index: 2500; max-width: 560px; margin-left: auto; background: var(--surface); color: var(--ink);
-  border: 1px solid var(--mist); border-radius: var(--r-md); box-shadow: 0 18px 40px -12px rgba(13,43,51,.35); padding: 1.1rem 1.2rem; }
+/* cookie notice: a slim bar in the normal page flow, so it never covers buttons or content */
+.cookie-banner { display: flex; align-items: center; justify-content: center; gap: .5rem 1rem; flex-wrap: wrap;
+  background: var(--ink); color: #dbe8e5; padding: .55rem 1rem; font-size: .92rem; text-align: center; }
 .cookie-banner[hidden] { display: none; }
-.cookie-banner h2 { font-size: 1.05rem; margin-bottom: .3rem; }
-.cookie-banner p { font-size: .93rem; color: var(--ink-2); margin-bottom: .8rem; }
+.cookie-banner a { color: #fff; }
+.cookie-banner .btn { min-height: 32px; --bs-btn-padding-y: .2rem; --bs-btn-padding-x: .9rem; }
 
 /* ---------------------------------------------------------------- responsive */
 @media (max-width: 991.98px) {
@@ -411,8 +411,6 @@ details > summary::marker { color: var(--scrub); }
   .vitals { grid-template-columns: 1fr 1fr; }
   .action-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cap-list { grid-template-columns: 1fr; }
-  .cookie-banner { left: .5rem; right: .5rem; bottom: .5rem; padding: .85rem 1rem; }
-  .cookie-banner p { font-size: .88rem; margin-bottom: .6rem; }
   .med-row .med-actions { width: 100%; padding-left: calc(72px + .8rem); }
 }
 @media print { .sidebar, .topbar, .btn, .no-print, .cookie-banner, .voice-chip { display: none !important; } .app-content { padding: 0; } body { background: #fff; } }

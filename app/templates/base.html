@@ -17,6 +17,12 @@
       {% if current_user.is_authenticated and current_user.role == 'patient' %}data-reminders="1" data-reminders-url="{{ url_for('medications.due') }}"
       data-voice-sos="1" data-sos-url="{{ url_for('emergency.create') }}"{% endif %}>
   <a class="skip-link" href="#main">Skip to main content</a>
+  {% if not request.cookies.get('hb_consent') %}
+  <section class="cookie-banner" id="cookieBanner" aria-label="Cookie notice">
+    <p class="mb-0"><b>Cookies:</b> HealthBridge only uses the cookies needed to keep you signed in and protect forms. No tracking or advertising. <a href="{{ url_for('main.cookies') }}">Cookie policy</a></p>
+    <button type="button" class="btn btn-primary btn-sm" data-consent="essential">OK</button>
+  </section>
+  {% endif %}
   {% block body %}{% endblock %}
 
   <div class="toast-container position-fixed top-0 end-0 p-3" id="toastBox" aria-live="polite" aria-atomic="false">
@@ -28,14 +34,6 @@
     {% endfor %}
   </div>
 
-  <section class="cookie-banner" id="cookieBanner" hidden aria-labelledby="cookieTitle" role="region">
-    <h2 id="cookieTitle">Cookies on HealthBridge</h2>
-    <p>We only use cookies that are needed to keep you signed in and to protect forms from forgery. There are no advertising or tracking cookies. <a href="{{ url_for('main.cookies') }}">Read the cookie policy</a>.</p>
-    <div class="d-flex gap-2 flex-wrap">
-      <button type="button" class="btn btn-primary btn-sm" data-consent="essential">Accept essential cookies</button>
-      <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('main.cookies') }}">Manage</a>
-    </div>
-  </section>
 
   {% if current_user.is_authenticated and current_user.role == 'patient' %}
   <div class="sos-overlay" id="sosOverlay" hidden role="alertdialog" aria-modal="true" aria-labelledby="sosOverlayTitle" aria-describedby="sosOverlayText">

@@ -265,7 +265,9 @@ def test_robots_sitemap_security_txt(client):
 def test_cookie_notice_and_single_css_bundle(client):
     import re
     page = client.get("/").data.decode()
-    assert 'id="cookieBanner"' in page and "Accept essential cookies" in page
+    assert 'id="cookieBanner"' in page and "No tracking or advertising" in page
+    client.set_cookie("hb_consent", "essential")
+    assert 'id="cookieBanner"' not in client.get("/").data.decode()      # never rendered once acknowledged
     css = re.search(r'href="(/assets/app\.[0-9a-f]+\.css)"', page).group(1)
     r = client.get(css)
     assert r.status_code == 200 and r.mimetype == "text/css" and "immutable" in r.headers["Cache-Control"]
@@ -296,3 +298,44 @@ def test_tfidf_port_finds_misspelled_symptoms():
     from app.services.text_similarity import CharTfidf
     t = CharTfidf(["headache", "fever", "chest pain", "shortness of breath"])
     assert t.best("headach")[0] == 0 and t.best("chest pian")[0] == 2 and t.best("headach")[1] > 0.6
+
+
+
+# ---------------------------------------------------------------- reverse proxy (Railway / Vercel)
+@pytest.mark.parametrize("env,expected", [
+    ({}, False),                                          # running directly: never trust forwarded headers
+    ({"RAILWAY_ENVIRONMENT": "production"}, True),        # Railway: trusted automatically
+    ({"VERCEL": "1"}, True),
+    ({"RAILWAY_ENVIRONMENT": "production", "TRUST_PROXY": "false"}, False),   # explicit setting wins
+    ({"TRUST_PROXY": "true"}, True),
+])
+def test_trust_proxy_auto_detection(monkeypatch, env, expected):
+    import importlib
+    import config
+    for k in ("RAILWAY_ENVIRONMENT", "RAILWAY_PUBLIC_DOMAIN", "VERCEL", "RENDER", "TRUST_PROXY"):
+        monkeypatch.delenv(k, raising=False)
+    for k, v in env.items():
+        monkeypatch.setenv(k, v)
+    importlib.reload(config)
+    try:
+        assert config.Config.TRUST_PROXY is expected
+    finally:
+        for k in env:
+            monkeypatch.delenv(k, raising=False)
+        importlib.reload(config)
+
+
+def test_behind_proxy_sees_real_client_ip_and_https(app, patient):
+    from werkzeug.middleware.proxy_fix import ProxyFix
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
+    c = app.test_client()
+    hdrs = {"X-Forwarded-For": "49.37.160.241", "X-Forwarded-Proto": "https", "X-Forwarded-Host": "healthbridge.example"}
+    c.post("/login", data={"email": patient.email, "password": "wrong"}, headers=hdrs, environ_base={"REMOTE_ADDR": "100.64.0.18"})
+    assert AuditLog.query.filter_by(action="auth.login_failed").one().ip_address == "49.37.160.241"
+    assert b"<loc>https://healthbridge.example/privacy</loc>" in c.get("/sitemap.xml", headers=hdrs).data
+
+
+def test_production_metadata_always_uses_https(app, client):
+    app.config["FORCE_HTTPS"] = True
+    body = client.get("/.well-known/security.txt", base_url="https://site.example").data
+    assert b"Policy: https://" in body

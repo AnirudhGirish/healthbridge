@@ -65,16 +65,22 @@ def docs():
     return _legal("docs")
 
 
+def _abs(endpoint):
+    """Absolute URL for public metadata files - always https in production, whatever the proxy says."""
+    scheme = "https" if current_app.config.get("FORCE_HTTPS") else None
+    return url_for(endpoint, _external=True, **({"_scheme": scheme} if scheme else {}))
+
+
 @bp.route("/robots.txt")
 def robots():
     body = "User-agent: *\nAllow: /\nDisallow: /dashboard\nDisallow: /reports\nDisallow: /admin\nDisallow: /hospital\n" \
-           "Disallow: /doctor\nDisallow: /settings\n" f"Sitemap: {url_for('main.sitemap', _external=True)}\n"
+           "Disallow: /doctor\nDisallow: /settings\n" f"Sitemap: {_abs('main.sitemap')}\n"
     return Response(body, mimetype="text/plain")
 
 
 @bp.route("/sitemap.xml")
 def sitemap():
-    urls = [url_for(e, _external=True) for e in ("main.index", "auth.register", "auth.login", "main.docs", "main.terms",
+    urls = [_abs(e) for e in ("main.index", "auth.register", "auth.login", "main.docs", "main.terms",
                                                    "main.privacy", "main.cookies", "main.disclaimer", "main.accessibility",
                                                    "main.security")]
     xml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + \
@@ -85,7 +91,7 @@ def sitemap():
 @bp.route("/.well-known/security.txt")
 def security_txt():
     body = (f"Contact: mailto:{current_app.config['CONTACT_EMAIL']}\n"
-            f"Policy: {url_for('main.security', _external=True)}\n"
+            f"Policy: {_abs('main.security')}\n"
             "Preferred-Languages: en\nExpires: 2027-11-28T00:00:00.000Z\n")
     return Response(body, mimetype="text/plain")
 

@@ -87,7 +87,8 @@ def create_app(config_name=None):
         os.makedirs(app.config["UPLOAD_FOLDER"], exist_ok=True)
     if app.config.get("TRUST_PROXY"):
         from werkzeug.middleware.proxy_fix import ProxyFix
-        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
+        hops = app.config.get("TRUST_PROXY_HOPS", 1)
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=hops, x_proto=hops, x_host=hops)
 
     db.init_app(app)
     from .extensions import compress
