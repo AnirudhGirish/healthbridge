@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% from "partials/macros.html" import csrf, password_field %}
+{% block title %}Choose a new password{% endblock %}
+{% block body %}
+<div class="auth-wrap">
+  {% include "partials/auth_side.html" %}
+  <main class="auth-form" id="main"><div>
+    <h1>Choose a new password</h1><p class="text-muted mb-4">You will use it the next time you log in.</p>
+    <form method="post" data-loading="Saving…">{{ csrf() }}
+      {{ password_field('password', 'New password', error=error, autocomplete='new-password', rules=True) }}
+      {{ password_field('confirm_password', 'Confirm new password', autocomplete='new-password') }}
+      <button class="btn btn-primary btn-lg w-100" type="submit">Save new password</button>
+    </form>
+  </div></main>
+</div>
+{% endblock %}

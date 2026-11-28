@@ -1,0 +1,63 @@
+{% extends "layout.html" %}
+{% from "partials/macros.html" import csrf, status_badge, post_button, empty, sample_badge %}
+{% block title %}My appointments{% endblock %}
+{% macro appt_row(a, actions) %}
+{% set pv = patient_view(a) %}
+<div class="border rounded-3 p-3 mb-2"><div class="d-flex flex-wrap justify-content-between gap-2">
+  <div><div class="fw-bold">{{ pv.name }}</div>
+    <div class="small text-muted"><i class="bi bi-calendar-event"></i> {{ a.appt_date|d('%a, %d %b %Y') }} · {{ a.start_time|t }}{% if pv.phone %} · <i class="bi bi-telephone"></i> {{ pv.phone }}{% endif %}</div>
+    {% if a.reason %}<div class="small mt-1">Reason: {{ a.reason }}</div>{% endif %}{% if a.doctor_note %}<div class="small text-muted">Your note: {{ a.doctor_note }}</div>{% endif %}</div>
+  <div class="d-flex gap-1 align-items-start flex-wrap">{{ status_badge(a.status) }}
+    {% if actions == 'respond' %}
+      {{ post_button(url_for('doctor_portal.act', appointment_id=a.id, action='accept'), 'Accept', 'btn btn-sm btn-success', icon='bi-check2') }}
+      {{ post_button(url_for('doctor_portal.act', appointment_id=a.id, action='reject'), 'Reject', 'btn btn-sm btn-outline-danger', confirm='Reject this appointment request?', icon='bi-x') }}
+    {% elif actions == 'upcoming' %}
+      {{ post_button(url_for('doctor_portal.act', appointment_id=a.id, action='reject'), 'Cancel', 'btn btn-sm btn-outline-danger', confirm='Cancel this confirmed appointment? The patient will be notified.') }}
+    {% elif actions == 'complete' %}
+      {{ post_button(url_for('doctor_portal.act', appointment_id=a.id, action='complete'), 'Mark completed', 'btn btn-sm btn-primary', icon='bi-check2-all') }}
+    {% endif %}</div></div></div>
+{% endmacro %}
+{% block content %}
+<h1 class="page-title">My appointments</h1><p class="page-sub">Welcome, {{ doctor.name }}. You can only see appointments booked with you.</p>
+<div class="row g-3 mb-4">
+  {% for icon, v, l in [('bi-inbox', requests|length, 'Appointment requests'), ('bi-calendar-check', upcoming|length, 'Upcoming'), ('bi-clipboard-check', to_complete|length + completed|length, 'Completed / to complete')] %}
+  <div class="col-sm-4"><div class="card stat-card"><div class="card-body d-flex align-items-center gap-3"><div class="stat-icon"><i class="bi {{ icon }}"></i></div><div><div class="stat-value">{{ v }}</div><div class="stat-label">{{ l }}</div></div></div></div></div>{% endfor %}
+</div>
+<div class="row g-4">
+  <div class="col-xl-7">
+    <div class="card mb-4"><div class="card-header">Appointment requests</div><div class="card-body">{% for a in requests %}{{ appt_row(a, 'respond') }}{% else %}{{ empty('bi-inbox', 'No pending requests.') }}{% endfor %}</div></div>
+    <div class="card mb-4"><div class="card-header">Upcoming appointments</div><div class="card-body">{% for a in upcoming %}{{ appt_row(a, 'upcoming') }}{% else %}{{ empty('bi-calendar', 'No upcoming appointments.') }}{% endfor %}</div></div>
+    {% if to_complete %}<div class="card mb-4"><div class="card-header">Awaiting completion</div><div class="card-body">{% for a in to_complete %}{{ appt_row(a, 'complete') }}{% endfor %}</div></div>{% endif %}
+    <div class="card mb-4"><div class="card-header">Completed appointments</div><div class="card-body">{% for a in completed[:20] %}{{ appt_row(a, '') }}{% else %}{{ empty('bi-check2-all', 'None yet.') }}{% endfor %}</div></div>
+    {% if other %}<div class="card"><div class="card-header">Rejected, cancelled &amp; expired</div><div class="card-body">{% for a in other %}{{ appt_row(a, '') }}{% endfor %}</div></div>{% endif %}
+  </div>
+  <div class="col-xl-5">
+    <div class="card mb-4" id="profile"><div class="card-header">My professional profile {% if doctor.is_sample %}{{ sample_badge() }}{% endif %}</div><div class="card-body">
+      <p class="mb-1"><b>{{ doctor.name }}</b> · {{ doctor.specialization.name if doctor.specialization else 'General' }}</p>
+      <p class="small text-muted">Name and specialization are managed by an administrator.</p>
+      <form method="post" action="{{ url_for('doctor_portal.update_profile') }}" class="row g-2">{{ csrf() }}
+        <div class="col-12"><label class="form-label small">Qualifications</label><input class="form-control" name="qualifications" value="{{ doctor.qualifications or '' }}" maxlength="255"></div>
+        <div class="col-6"><label class="form-label small">Experience (years)</label><input class="form-control" type="number" min="0" max="80" name="experience_years" value="{{ doctor.experience_years }}" required></div>
+        <div class="col-6"><label class="form-label small">Fee (₹)</label><input class="form-control" type="number" min="0" step="1" name="consultation_fee" value="{{ '%g'|format(doctor.consultation_fee|float) }}" required></div>
+        <div class="col-12"><label class="form-label small">Location</label><input class="form-control" name="location" value="{{ doctor.location or '' }}" maxlength="200"></div>
+        <div class="col-12"><label class="form-label small">About</label><textarea class="form-control" name="bio" rows="3" maxlength="2000">{{ doctor.bio or '' }}</textarea></div>
+        <div class="col-12"><button class="btn btn-primary btn-sm" type="submit">Save profile</button></div></form>
+    </div></div>
+    <div class="card" id="availability"><div class="card-header">Manage availability</div><div class="card-body">
+      {% for b in doctor.availability %}
+      <div class="d-flex justify-content-between align-items-center border-bottom py-2 {{ 'text-muted' if not b.is_active }}">
+        <div><b>{{ b.weekday_name }}</b> {{ b.start_time|t }} – {{ b.end_time|t }} <span class="small">· {{ b.slot_minutes }}-min slots</span>{% if not b.is_active %} <span class="badge status-cancelled">Paused</span>{% endif %}</div>
+        <div class="d-flex gap-1">{{ post_button(url_for('doctor_portal.change_availability', block_id=b.id, action='toggle'), 'Resume' if not b.is_active else 'Pause', 'btn btn-sm btn-outline-secondary') }}
+          {{ post_button(url_for('doctor_portal.change_availability', block_id=b.id, action='delete'), '', 'btn btn-sm btn-outline-danger', confirm='Remove this availability block?', icon='bi-trash') }}</div></div>
+      {% else %}{{ empty('bi-calendar-x', 'No availability set – patients cannot book you yet.') }}{% endfor %}
+      <form method="post" action="{{ url_for('doctor_portal.add_availability') }}" class="row g-2 mt-2">{{ csrf() }}
+        <div class="col-12 fw-semibold small">Add a weekly block</div>
+        <div class="col-6"><select class="form-select form-select-sm" name="weekday" aria-label="Day">{% for w in weekdays %}<option value="{{ loop.index0 }}">{{ w }}</option>{% endfor %}</select></div>
+        <div class="col-6"><select class="form-select form-select-sm" name="slot_minutes" aria-label="Slot length">{% for m in (15, 20, 30, 45, 60) %}<option value="{{ m }}" {% if m == 30 %}selected{% endif %}>{{ m }}-min slots</option>{% endfor %}</select></div>
+        <div class="col-6"><label class="small text-muted">From</label><input class="form-control form-control-sm" type="time" name="start_time" required></div>
+        <div class="col-6"><label class="small text-muted">To</label><input class="form-control form-control-sm" type="time" name="end_time" required></div>
+        <div class="col-12"><button class="btn btn-sm btn-primary" type="submit"><i class="bi bi-plus"></i> Add</button></div></form>
+    </div></div>
+  </div>
+</div>
+{% endblock %}

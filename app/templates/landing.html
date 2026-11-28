@@ -1,0 +1,153 @@
+{% extends "public.html" %}
+{% block title %}Your health records and emergency help in one place{% endblock %}
+{% block content %}
+<section class="hero" aria-labelledby="heroTitle">
+  <div class="container">
+    <div class="row g-5 align-items-center">
+      <div class="col-lg-6">
+        <h1 id="heroTitle">Understand your reports. Get help fast when it matters.</h1>
+        <p class="lede">HealthBridge reads your lab reports and prescriptions, helps you make sense of symptoms, keeps medicines and appointments on track, and sends your location to hospitals when you call for help.</p>
+        <div class="d-flex gap-2 flex-wrap mt-4">
+          {% if current_user.is_authenticated %}
+          <a class="btn btn-primary btn-lg" href="{{ url_for('main.home') }}">Open my dashboard</a>
+          {% else %}
+          <a class="btn btn-primary btn-lg" href="{{ url_for('auth.register') }}">Create a free account</a>
+          <a class="btn btn-outline-secondary btn-lg" href="#what">See what it does</a>
+          {% endif %}
+        </div>
+        <p class="small text-muted mt-3 mb-0">Works in your browser on phone or computer. Nothing to install.</p>
+      </div>
+      <div class="col-lg-6">
+        <figure class="file-stack mb-0" aria-label="Examples of HealthBridge screens">
+          <div class="file-card">
+            <div class="file-head"><b>Complete blood count</b><span>Read from your PDF</span></div>
+            <div class="lab-row"><span>Hemoglobin</span><span class="val">11.2 g/dL</span><span class="badge risk-Moderate">LOW</span></div>
+            <div class="lab-row"><span>Fasting blood sugar</span><span class="val">126 mg/dL</span><span class="badge risk-High">HIGH</span></div>
+            <div class="lab-row"><span>Total cholesterol</span><span class="val">180 mg/dL</span><span class="badge risk-Low">IN RANGE</span></div>
+          </div>
+          <div class="file-card offset">
+            <div class="file-head"><b>Symptom check</b><span>Guided chat</span></div>
+            <div class="bubble me mb-2">My head has been hurting since yesterday and I feel dizzy</div>
+            <div class="bubble">Is it mild, moderate or severe? And is it getting better, worse or staying the same?</div>
+          </div>
+          <div class="file-card sos-mini">
+            <div class="file-head" style="color:#f0c8c3"><b>Emergency request</b><span>10:42 am</span></div>
+            <div class="d-flex align-items-center gap-2"><i class="bi bi-hospital" aria-hidden="true"></i> City Hospital accepted your request and is on it.</div>
+          </div>
+          <figcaption class="small text-muted mt-1">Example screens. No real patient data.</figcaption>
+        </figure>
+      </div>
+    </div>
+    <svg class="trace" viewBox="0 0 1200 90" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+      <path d="M0 60 H330 l14 -6 l10 6 H470 l12 -48 l16 78 l14 -52 l10 22 H700 l10 -8 l12 8 H1188"/>
+      <circle class="blip" cx="1188" cy="60" r="5"/>
+    </svg>
+  </div>
+</section>
+
+<section class="section pt-4" id="what" aria-labelledby="whatTitle">
+  <div class="container">
+    <h2 id="whatTitle">One account for the health admin nobody enjoys</h2>
+    <p class="intro mb-4">Everything is tied to your account and visible only to you, apart from what you choose to share with a doctor or in an emergency.</p>
+    <div class="capabilities">
+      <div class="cap wide">
+        <i class="bi bi-file-earmark-medical" aria-hidden="true"></i>
+        <h3>Medical reports that read themselves</h3>
+        <p>Upload a PDF or a photo. HealthBridge checks it really is a medical document, files it in the right place and pulls out what matters.</p>
+        <ul class="cap-list">
+          <li>Blood and urine tests with LOW, IN RANGE and HIGH marked</li>
+          <li>Prescriptions split into medicine, dose and duration</li>
+          <li>X-ray, ultrasound, CT and MRI findings and impression</li>
+          <li>Discharge summaries with diagnosis and follow-up</li>
+        </ul>
+      </div>
+      <div class="cap">
+        <i class="bi bi-clipboard2-pulse" aria-hidden="true"></i>
+        <h3>Symptom check</h3>
+        <p>Describe how you feel in your own words. You get the warning signs to watch for, possible causes with the reasoning, and what to do next.</p>
+      </div>
+      <div class="cap">
+        <i class="bi bi-capsule" aria-hidden="true"></i>
+        <h3>Medicine reminders</h3>
+        <p>Add each medicine once. HealthBridge reminds you at the right time and keeps a record of what you took.</p>
+      </div>
+      <div class="cap">
+        <i class="bi bi-calendar2-check" aria-hidden="true"></i>
+        <h3>Doctor appointments</h3>
+        <p>Find a doctor by speciality, see open slots and book. The doctor confirms in the app.</p>
+      </div>
+      <div class="cap">
+        <i class="bi bi-graph-up" aria-hidden="true"></i>
+        <h3>Blood pressure, sugar and weight</h3>
+        <p>Log readings in seconds and see the trend over weeks and months.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section section-surface" id="reports" aria-labelledby="reportsTitle">
+  <div class="container">
+    <h2 id="reportsTitle">What happens when you upload a report</h2>
+    <p class="intro mb-4">Most of it takes a few seconds. Scanned pages and photos take a little longer.</p>
+    <ol class="flow">
+      <li><h3>You upload</h3><p>A digital PDF, a scanned PDF or a phone photo of the report, up to {{ config.MAX_UPLOAD_MB }} MB.</p></li>
+      <li><h3>It is checked</h3><p>Resumes, ID cards and random photos are turned away and never stored.</p></li>
+      <li><h3>It is sorted</h3><p>The report is filed as a blood test, urine test, imaging, radiology, prescription or discharge summary.</p></li>
+      <li><h3>You review</h3><p>Values, medicines and findings appear in a clear layout. Anything hard to read is marked for you to check.</p></li>
+    </ol>
+  </div>
+</section>
+
+<section class="section" id="emergency" aria-labelledby="sosTitle">
+  <div class="container">
+    <div class="sos-band">
+      <div>
+        <h2 id="sosTitle">Say “help me” and HealthBridge does the rest</h2>
+        <p class="mb-3">With voice SOS turned on, HealthBridge listens while it is open. Say “help me” or “emergency” and a ten-second countdown starts. Say “cancel” to stop it. Otherwise your location, blood group, allergies and emergency contact go to hospitals on HealthBridge, and you see when one accepts.</p>
+        <p class="mb-0">You can also press one big button. Your browser asks for the microphone once, and nothing is recorded or stored.</p>
+      </div>
+      <div>
+        <a class="call-112" href="tel:112"><i class="bi bi-telephone-fill" aria-hidden="true"></i> In danger right now? Call 112</a>
+        <p class="small mt-3 mb-0">HealthBridge does not send ambulances. 112 is India's Emergency Response Support System.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section pt-0" aria-labelledby="limitsTitle">
+  <div class="container">
+    <h2 id="limitsTitle">What HealthBridge is not</h2>
+    <p class="intro mb-4">Knowing the limits is part of using it safely.</p>
+    <ul class="limits">
+      <li><b>Not a doctor</b><span>Symptom results are information to discuss with a clinician, never a diagnosis or a prescription.</span></li>
+      <li><b>Not an ambulance service</b><span>It alerts hospitals registered on HealthBridge. Always call 112 in a life-threatening emergency.</span></li>
+      <li><b>Not always right about blurry scans</b><span>Text that is hard to read is flagged for you to check. Statuses only come from ranges printed on the report.</span></li>
+      <li><b>Not in the business of your data</b><span>No advertising, no tracking cookies and no selling of data. You can download or delete everything at any time.</span></li>
+    </ul>
+  </div>
+</section>
+
+<section class="section section-surface" id="faq" aria-labelledby="faqTitle">
+  <div class="container">
+    <div class="row g-5">
+      <div class="col-lg-4"><h2 id="faqTitle">Questions people ask</h2>
+        <p class="intro">Something else? Write to <a href="mailto:{{ contact_email }}">{{ contact_email }}</a>.</p></div>
+      <div class="col-lg-8 faq">
+        <details><summary>Does it cost anything?</summary><p>No. Creating an account and using every feature is free.</p></details>
+        <details><summary>Who can see my reports?</summary><p>Only you. Doctors see your name, the reason for a booking and, if you allow it, your phone number. Hospitals see your emergency details only after accepting an SOS you sent. Your files sit in private storage and are never reachable through a public link.</p></details>
+        <details><summary>Where is my data stored?</summary><p>In a managed PostgreSQL database and private file storage provided by Supabase. The <a href="{{ url_for('main.privacy') }}">Privacy Policy</a> lists every service involved and what each one receives.</p></details>
+        <details><summary>Does AI read my documents?</summary><p>Reports are read on our own servers first. When a scan is hard to read, or when you tick “Use AI to read this document”, the file is also sent to Google Gemini to read. Anything the AI reads is marked so you can check it.</p></details>
+        <details><summary>Does voice SOS work when the site is closed?</summary><p>No. Browsers only allow listening while HealthBridge is open in a tab, and voice recognition works best in Chrome and Edge. Keep 112 as your first call.</p></details>
+        <details><summary>Can I delete my account?</summary><p>Yes, from Settings. Your records and uploaded files are permanently deleted. You can download a copy of your data first.</p></details>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section-tight" aria-labelledby="ctaTitle">
+  <div class="container d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+    <div><h2 id="ctaTitle" class="h3 mb-1">Set up your emergency details now</h2><p class="text-muted mb-0">Blood group, allergies and an emergency contact take about two minutes, and they matter most when you can't explain them yourself.</p></div>
+    <a class="btn btn-primary btn-lg flex-shrink-0" href="{{ url_for('main.home') if current_user.is_authenticated else url_for('auth.register') }}">{{ 'Open my dashboard' if current_user.is_authenticated else 'Create a free account' }}</a>
+  </div>
+</section>
+{% endblock %}

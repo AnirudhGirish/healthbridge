@@ -1,0 +1,23 @@
+{% extends "layout.html" %}
+{% from "partials/macros.html" import csrf, status_badge, empty %}
+{% block title %}Emergency requests{% endblock %}
+{% block content %}
+<h1 class="page-title">Emergency requests</h1><p class="page-sub">Requests recorded through the SOS button. <b>HealthBridge does not dispatch ambulances</b> – contact the person or emergency services (112) yourself. Viewing this page is logged.</p>
+<form class="mb-3 d-flex gap-2" method="get"><select class="form-select w-auto" name="status" aria-label="Status"><option value="">All statuses</option>{% for s in statuses %}<option value="{{ s }}" {% if status == s %}selected{% endif %}>{{ s.replace('_',' ')|title }}</option>{% endfor %}</select><button class="btn btn-primary" type="submit">Filter</button></form>
+{% for e in items %}
+{% set s = e.info_snapshot or {} %}
+<div class="card mb-3 {{ 'border-danger' if e.status == 'open' }}" id="req-{{ e.id }}"><div class="card-body">
+  <div class="d-flex flex-wrap justify-content-between gap-2 mb-2"><div><h2 class="h6 mb-0">#{{ e.id }} · {{ e.user.full_name }}</h2><div class="small text-muted">{{ e.created_at|dt }}</div></div>{{ status_badge(e.status) }}</div>
+  <div class="row g-3 small">
+    <div class="col-md-4"><div class="text-muted">Location</div>{{ e.location_text }}{% if e.map_url %}<br><a target="_blank" rel="noopener" href="{{ e.map_url }}">Open map</a>{% endif %}</div>
+    <div class="col-md-4"><div class="text-muted">Contact</div>{{ s.phone }}<br>Emergency: {% if s.emergency_contact %}{{ s.emergency_contact.name }} {{ s.emergency_contact.phone }}{% else %}—{% endif %}</div>
+    <div class="col-md-4"><div class="text-muted">Medical (user-shared)</div>{% if s.medical_shared %}Blood: {{ s.blood_group or '—' }}<br>Allergies: {{ s.allergies or '—' }}<br>Conditions: {{ s.conditions or '—' }}{% else %}Not shared{% endif %}</div>
+    {% if e.message %}<div class="col-12"><div class="text-muted">Message</div>{{ e.message }}</div>{% endif %}
+  </div>
+  <form method="post" action="{{ url_for('admin.emergency_update', request_id=e.id) }}" class="row g-2 mt-2 align-items-end">{{ csrf() }}
+    <div class="col-md-3"><label class="form-label small">Status</label><select class="form-select form-select-sm" name="status">{% for st in statuses %}<option value="{{ st }}" {% if st == e.status %}selected{% endif %}>{{ st.replace('_',' ')|title }}</option>{% endfor %}</select></div>
+    <div class="col-md-7"><label class="form-label small">Note</label><input class="form-control form-control-sm" name="admin_note" maxlength="500" value="{{ e.admin_note or '' }}"></div>
+    <div class="col-md-2"><button class="btn btn-sm btn-primary w-100" type="submit">Update</button></div></form>
+</div></div>
+{% else %}<div class="card"><div class="card-body">{{ empty('bi-shield-check', 'No emergency requests.') }}</div></div>{% endfor %}
+{% endblock %}

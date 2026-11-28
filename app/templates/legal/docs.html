@@ -1,0 +1,93 @@
+{% extends "legal/_doc.html" %}
+{% block title %}Technical documentation{% endblock %}
+{% block description %}How HealthBridge is built: architecture, document reading, symptom analysis, data model, security and deployment.{% endblock %}
+{% block toc %}<a href="#overview">Overview</a><a href="#architecture">Architecture</a><a href="#roles">Roles</a><a href="#reports">Document reading</a><a href="#symptoms">Symptom analysis</a><a href="#sos">Emergency SOS</a><a href="#data">Data model</a><a href="#security">Security model</a><a href="#endpoints">JSON endpoints</a><a href="#deploy">Deployment</a><a href="#limits">Limits</a>{% endblock %}
+{% block doc %}
+<h1>Technical documentation</h1>
+<p class="updated">Version {{ config.TERMS_VERSION }}</p>
+
+<h2 id="overview">Overview</h2>
+<p>HealthBridge is a server-rendered Flask application backed by PostgreSQL (Supabase) and a private object store (Supabase Storage). The interface is HTML, CSS and vanilla JavaScript on Bootstrap 5, with no client-side framework. AI features use Google Gemini and are optional; every one of them has a local fallback.</p>
+
+<h2 id="architecture">Architecture</h2>
+<pre>Browser ──HTTPS──▶ Flask (gunicorn / Vercel function)
+                    ├─ routes/      16 blueprints, server-side role checks
+                    ├─ services/    OCR, classification, parsers, symptom engine, AI, storage
+                    ├─ PostgreSQL   (Supabase, SQLAlchemy 2 + Alembic migrations)
+                    ├─ Storage      (Supabase private bucket, server-side only)
+                    └─ External     Gemini API · MedlinePlus web service</pre>
+<table><thead><tr><th>Layer</th><th>Technology</th></tr></thead><tbody>
+<tr><td>Web</td><td>Flask 3, Jinja2, Flask-Login, Flask-WTF (CSRF), Flask-Limiter, Flask-Compress</td></tr>
+<tr><td>Data</td><td>SQLAlchemy 2, psycopg 3, Alembic; PostgreSQL 15+ on Supabase</td></tr>
+<tr><td>Documents</td><td>PyMuPDF (PDF text and rendering), Tesseract 5 + OpenCV + Pillow (OCR, where installed), Gemini vision</td></tr>
+<tr><td>Language</td><td>Rule-based engine with character n-gram TF-IDF fuzzy matching (pure Python); Gemini for natural-language understanding</td></tr>
+<tr><td>Frontend</td><td>Bootstrap 5.3, Bootstrap Icons, Chart.js 4, Web Speech API; all self-hosted</td></tr></tbody></table>
+
+<h2 id="roles">Roles</h2>
+<table><thead><tr><th>Role</th><th>Can</th></tr></thead><tbody>
+<tr><td>Patient</td><td>Everything about their own record; book doctors; send SOS</td></tr>
+<tr><td>Doctor</td><td>Accept, reject and complete their own appointments; manage availability and profile</td></tr>
+<tr><td>Hospital</td><td>See waiting SOS requests without health details; accept one atomically; then see shared details and post updates</td></tr>
+<tr><td>Administrator</td><td>Manage users, doctors, hospitals, specializations, appointments and emergencies; read the audit log</td></tr></tbody></table>
+<p>Doctor and hospital accounts are created only by administrators.</p>
+
+<h2 id="reports">Document reading</h2>
+<ol>
+<li><b>Upload check</b>: extension allow-list, size limit, magic-byte signature, the file must open, no encrypted PDFs, pixel-count limit against decompression bombs. Everything after this runs in memory.</li>
+<li><b>Text extraction</b>: the PDF text layer where present. Scanned pages and photos are rendered at 300 dpi and read with Tesseract, keeping per-word confidence. On servers without Tesseract (Vercel) scanned pages are read by Gemini vision.</li>
+<li><b>Escalation</b>: if Tesseract's confidence is low, no text is found, or the user ticks “Use AI”, Gemini also reads the document. Its transcription goes through the same validation and parsers. OCR values are never overwritten; AI only fills gaps, and disagreements (for example the patient name) are shown side by side for the user to confirm.</li>
+<li><b>Validation</b>: independent structural signals (patient block, units, reference ranges, clinical sections, report headers) must add up; resume, ID-card and visiting-card markers block weak matches. Rejected files are never stored.</li>
+<li><b>Classification</b>: weighted keyword evidence across six categories; imaging versus radiology is decided by the stated modality; combined blood and urine reports keep their sections separate; ambiguous documents go to “Needs sorting”.</li>
+<li><b>Parsing</b>: category parsers for blood and urine (value, unit, printed range; LOW / IN RANGE / HIGH / ABNORMAL, or NEEDS REVIEW with a reason), prescriptions (form, name, strength, dose, frequency, duration, route, instructions), imaging and radiology (modality, body part, findings, impression) and discharge summaries (dates, diagnosis, history, procedures, treatment, medicines, follow-up).</li>
+<li><b>Storage</b>: only then is the file written to the private bucket under <code>&lt;user id&gt;/&lt;random uuid&gt;.&lt;ext&gt;</code> and the record saved. If the database write fails, the stored file is deleted again.</li>
+</ol>
+
+<h2 id="symptoms">Symptom analysis</h2>
+<ol>
+<li><b>Safety engine</b> (always, first): phrase and fuzzy matching over 64 symptoms, negation handling, 24 emergency red-flag rules, and a risk level from severity, course, duration, age and background. Nothing later can lower it.</li>
+<li><b>AI understanding</b> (optional): Gemini maps free text to the 377 symptom names of the dataset. Names outside the vocabulary are discarded and negations are kept.</li>
+<li><b>Dataset matching</b>: about 190,000 recorded symptom–disease observations in PostgreSQL, ranked by symptom overlap and by how typical the combination is for each disease. Shown as overlap, never as probability.</li>
+<li><b>References</b>: MedlinePlus topics for recognised symptoms; for unrecognised phrases a Google Search grounded summary with citations. Only short terms leave the server. Results are cached for 30 days.</li>
+<li><b>Chat</b>: collects onset, severity, course and history in up to three questions. The final assessment always runs on the patient's own words.</li>
+</ol>
+
+<h2 id="sos">Emergency SOS</h2>
+<p>A request stores location (GPS with accuracy, typed text, or none), a message and a snapshot of the details the user allowed to be shared. All active hospitals and administrators are notified. A hospital claims a request with a single conditional <code>UPDATE … WHERE status='open' AND assigned_hospital_id IS NULL</code>, so exactly one hospital can accept it. Voice SOS uses the browser's Web Speech API with an always-on listener while enabled; a wake phrase starts a ten-second, cancellable countdown before the request is sent.</p>
+
+<h2 id="data">Data model</h2>
+<p>25 tables. The main ones:</p>
+<table><thead><tr><th>Table</th><th>Holds</th></tr></thead><tbody>
+<tr><td><code>users</code>, <code>user_profiles</code>, <code>medical_backgrounds</code>, <code>emergency_contacts</code></td><td>Account, preferences and consent, medical background, emergency contact</td></tr>
+<tr><td><code>medical_reports</code>, <code>ocr_extraction_results</code></td><td>Document metadata, text, category, patient name, date, structured details; one row per lab value with status and review reason</td></tr>
+<tr><td><code>symptom_assessments</code>, <code>assessment_results</code></td><td>Assessment inputs, risk, red flags, AI analysis and references; condition matches</td></tr>
+<tr><td><code>symptoms</code>, <code>diseases</code>, <code>dataset_records</code>, <code>dataset_record_symptoms</code>, <code>medical_references</code></td><td>Imported dataset, deduplicated by fingerprint; reference cache</td></tr>
+<tr><td><code>doctors</code>, <code>specializations</code>, <code>doctor_availability</code>, <code>appointments</code></td><td>Directory and bookings; a unique <code>slot_key</code> makes double booking impossible</td></tr>
+<tr><td><code>medications</code>, <code>medication_activities</code>, <code>health_measurements</code></td><td>Reminders, logs and vitals</td></tr>
+<tr><td><code>emergency_requests</code>, <code>hospital_profiles</code>, <code>notifications</code>, <code>audit_logs</code></td><td>SOS, hospitals, in-app notifications, security audit trail</td></tr></tbody></table>
+
+<h2 id="security">Security model</h2>
+<p>Authentication with Flask-Login and scrypt hashes; CSRF on every state change; role decorators on every route; ownership checks that return 404 for other users' records; Row Level Security on every table with the Supabase API roles revoked; private object storage; strict CSP without inline scripts; HSTS; rate limits; an audit log without medical content. See <a href="{{ url_for('main.security') }}">Security</a>.</p>
+
+<h2 id="endpoints">JSON endpoints</h2>
+<p>Used by the interface; all require a signed-in session and a CSRF token for POST.</p>
+<table><thead><tr><th>Endpoint</th><th>Purpose</th></tr></thead><tbody>
+<tr><td><code>POST /symptoms/chat</code></td><td>Next chat turn (safety check first)</td></tr>
+<tr><td><code>POST /symptoms/assess</code></td><td>Run an assessment</td></tr>
+<tr><td><code>POST /reports/upload</code></td><td>Upload and analyse a document</td></tr>
+<tr><td><code>GET /doctors/&lt;id&gt;/api/slots</code></td><td>Open slots for a date</td></tr>
+<tr><td><code>GET /health/api/data</code></td><td>Chart data for the signed-in patient</td></tr>
+<tr><td><code>GET /medications/api/due</code></td><td>Reminders that are due now</td></tr>
+<tr><td><code>POST /emergency/request</code></td><td>Create an SOS request</td></tr>
+<tr><td><code>GET /healthz</code></td><td>Liveness and database check (no data)</td></tr></tbody></table>
+
+<h2 id="deploy">Deployment</h2>
+<ul><li><b>Railway</b>: Dockerfile (Python 3.13 + Tesseract), migrations before each release, health check on <code>/healthz</code>.</li>
+<li><b>Vercel</b>: <code>api/index.py</code> serves the WSGI app; scanned documents are read by Gemini because Tesseract cannot be installed there; uploads are limited to 4 MB by Vercel's request size limit.</li>
+<li>Both: <code>flask --app run db upgrade</code>, <code>init-storage</code> and <code>check-deploy</code> from a workstation.</li></ul>
+
+<h2 id="limits">Limits</h2>
+<ul><li>The safety engine is not clinically validated and covers a limited vocabulary, in English only.</li>
+<li>Readings of handwriting and poor photos may need manual correction even with AI.</li>
+<li>Voice SOS needs the page open in a supported browser.</li>
+{% if not mail_configured %}<li>Email features (password reset by email, email reminders) are coming soon.</li>{% endif %}</ul>
+{% endblock %}

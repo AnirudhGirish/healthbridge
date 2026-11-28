@@ -1,0 +1,118 @@
+{% extends "layout.html" %}
+{% from "partials/macros.html" import csrf, risk_badge, status_badge, empty, post_button %}
+{% block title %}Home{% endblock %}
+{% set hour = now.hour %}
+{% block content %}
+<div class="greeting">
+  <div><p class="date mb-1">{{ now|ldt('%A, %d %B') }}</p>
+    <h1>Good {{ 'morning' if hour < 12 else ('afternoon' if hour < 17 else 'evening') }}, {{ current_user.first_name }}</h1></div>
+</div>
+
+{% if open_emergency %}
+<div class="alert alert-danger d-flex justify-content-between align-items-center flex-wrap gap-2" role="alert">
+  <span><b>Your emergency request is {{ open_emergency.status.replace('_', ' ') }}.</b> If you are in danger, call <a class="alert-link" href="tel:112">112</a>.</span>
+  <a class="btn btn-sm btn-danger" href="{{ url_for('emergency.detail', request_id=open_emergency.id) }}">See request</a></div>
+{% endif %}
+
+<section class="next-step mb-4" aria-labelledby="nextTitle">
+  <div class="flex-grow-1"><h2 id="nextTitle">{{ next_step[0] }}</h2><p>{{ next_step[1] }}</p></div>
+  <a class="btn btn-light" href="{{ next_step[3] }}">{{ next_step[2] }}</a>
+</section>
+
+<div class="row g-4">
+  <div class="col-lg-8">
+    <section class="mb-4" aria-labelledby="doTitle">
+      <h2 class="h5 mb-3" id="doTitle">What do you want to do?</h2>
+      <div class="action-grid">
+        <a class="action" href="{{ url_for('symptoms.new') }}"><i class="bi bi-clipboard2-pulse" aria-hidden="true"></i><b>Check symptoms</b><span>Describe how you feel and see what to do</span></a>
+        <a class="action" href="{{ url_for('reports.index') }}"><i class="bi bi-cloud-arrow-up" aria-hidden="true"></i><b>Upload a report</b><span>Lab test, prescription or scan</span></a>
+        <a class="action" href="{{ url_for('doctors.index') }}"><i class="bi bi-search-heart" aria-hidden="true"></i><b>Book a doctor</b><span>Find by speciality and pick a slot</span></a>
+        <a class="action" href="{{ url_for('medications.index') }}"><i class="bi bi-capsule" aria-hidden="true"></i><b>Medicines</b><span>Reminders and what you took</span></a>
+        <a class="action" href="{{ url_for('health.index') }}"><i class="bi bi-graph-up" aria-hidden="true"></i><b>Log a reading</b><span>Blood pressure, sugar, weight</span></a>
+        <a class="action action-sos" href="{{ url_for('emergency.index') }}"><i class="bi bi-exclamation-octagon-fill" aria-hidden="true"></i><b>Emergency SOS</b><span>Alert hospitals with your location</span></a>
+      </div>
+    </section>
+
+    <section class="card mb-4" id="today" aria-labelledby="todayTitle">
+      <div class="card-header d-flex justify-content-between align-items-center"><span id="todayTitle">Today</span><a class="small fw-normal" href="{{ url_for('medications.index') }}">All medicines</a></div>
+      <div class="card-body py-2">
+        {% for m in meds %}
+        <div class="med-row">
+          <span class="med-time">{{ m.reminder_time|t }}</span>
+          <div class="med-info"><div class="fw-bold">{{ m.name }}</div><div class="small text-muted">{{ m.dosage }}, {{ m.frequency|lower }}</div></div>
+          <div class="med-actions">
+          {% if logged_today.get(m.id) %}{{ status_badge(logged_today[m.id]) }}
+          {% else %}
+            {% if m.id in due_now %}<span class="badge text-bg-warning d-none d-sm-inline">Due now</span>{% endif %}
+            {{ post_button(url_for('medications.log', med_id=m.id), 'Taken', 'btn btn-sm btn-outline-primary', icon='bi-check2', fields={'status': 'taken', 'next': url_for('dashboard.index')}) }}
+            {{ post_button(url_for('medications.log', med_id=m.id), 'Missed', 'btn btn-sm btn-outline-secondary', fields={'status': 'missed', 'next': url_for('dashboard.index')}) }}
+          {% endif %}
+          </div>
+        </div>
+        {% else %}<div class="py-2">{{ empty('bi-capsule', 'No medicines today. Add the medicines you take and HealthBridge will remind you.') }}</div>{% endfor %}
+        {% if upcoming %}{% set a = upcoming[0] %}
+        <a class="timeline-item mt-1" href="{{ url_for('appointments.detail', appointment_id=a.id) }}">
+          <div class="timeline-icon"><i class="bi bi-calendar-event" aria-hidden="true"></i></div>
+          <div class="flex-grow-1"><div class="fw-bold">Next appointment: {{ a.doctor.name }}</div>
+            <div class="small text-muted">{{ a.appt_date|d('%a %d %b') }} at {{ a.start_time|t }}{% if a.doctor.specialization %}, {{ a.doctor.specialization.name }}{% endif %}</div></div>
+          {{ status_badge(a.status) }}</a>
+        {% endif %}
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="actTitle">
+      <div class="card-header d-flex justify-content-between align-items-center"><span id="actTitle">Recent activity</span><a class="small fw-normal" href="{{ url_for('history.index') }}">Full history</a></div>
+      <div class="card-body py-1">
+        {% set icons = {'assessment':'bi-clipboard2-pulse','report':'bi-file-earmark-medical','appointment':'bi-calendar-check','medication':'bi-capsule','measurement':'bi-graph-up','emergency':'bi-exclamation-octagon'} %}
+        {% for i in activity %}
+        <a class="timeline-item" href="{{ i.url }}"><div class="timeline-icon"><i class="bi {{ icons[i.type] }}" aria-hidden="true"></i></div>
+          <div class="flex-grow-1 min-w-0"><div class="fw-bold">{{ i.title }}</div><div class="small text-muted text-truncate">{{ i.text|truncate(110) }}</div></div>
+          <div class="small text-muted text-nowrap">{{ i.when|ldt('%d %b') }}</div></a>
+        {% else %}<div class="py-3">{{ empty('bi-activity', 'Nothing yet. Your reports, checks and appointments will show up here.') }}</div>{% endfor %}
+      </div>
+    </section>
+  </div>
+
+  <div class="col-lg-4">
+    {% set done = checklist|selectattr(1)|list|length %}
+    {% if done < checklist|length %}
+    <section class="card mb-4" aria-labelledby="setupTitle">
+      <div class="card-header d-flex justify-content-between align-items-center"><span id="setupTitle">Get set up</span><span class="small fw-normal text-muted">{{ done }} of {{ checklist|length }} done</span></div>
+      <div class="card-body py-1">
+        <div class="progress my-2" role="progressbar" aria-label="Setup progress" aria-valuenow="{{ done }}" aria-valuemin="0" aria-valuemax="{{ checklist|length }}"><div class="progress-bar" style="width:{{ (100 * done / checklist|length)|round|int }}%"></div></div>
+        <ul class="checklist">
+          {% for label, is_done, url in checklist %}
+          <li class="{{ 'done' if is_done }}"><span class="tick" aria-hidden="true"><i class="bi bi-check-lg"></i></span>
+            {% if is_done %}<span class="label">{{ label }}</span><span class="visually-hidden">(done)</span>{% else %}<a class="label" href="{{ url }}">{{ label }}</a>{% endif %}</li>
+          {% endfor %}
+        </ul>
+      </div>
+    </section>
+    {% endif %}
+
+    <section class="mb-4" aria-labelledby="vitalsTitle">
+      <div class="d-flex justify-content-between align-items-baseline mb-2"><h2 class="h5 mb-0" id="vitalsTitle">Latest readings</h2><a class="small" href="{{ url_for('health.index') }}">Tracker</a></div>
+      {% if measurement_count %}
+      <div class="vitals">
+        {% for key, label, unit in [('systolic', 'Blood pressure', 'mmHg'), ('glucose', 'Blood sugar', 'mg/dL'), ('weight', 'Weight', 'kg'), ('heart_rate', 'Heart rate', 'bpm')] %}
+        {% set m = latest[key] %}
+        <div class="vital"><div class="vital-label">{{ label }}</div>
+          {% if m %}<div class="vital-value">{% if key == 'systolic' %}{{ m.systolic }}/{{ m.diastolic }}{% elif key == 'heart_rate' %}{{ m.heart_rate }}{% else %}{{ '%g'|format(m[key]|float) }}{% endif %} <small>{{ unit }}</small></div>
+            <div class="vital-when">{{ m.measured_at|ldt('%d %b, %I:%M %p') }}</div>
+          {% else %}<div class="vital-value text-muted">–</div><div class="vital-when">Not logged</div>{% endif %}</div>
+        {% endfor %}
+      </div>
+      {% else %}{{ empty('bi-graph-up', 'No readings yet. Log your first one in the health tracker.') }}{% endif %}
+    </section>
+
+    <section class="card" aria-labelledby="checksTitle">
+      <div class="card-header d-flex justify-content-between align-items-center"><span id="checksTitle">Symptom checks</span><a class="small fw-normal" href="{{ url_for('symptoms.history') }}">All</a></div>
+      <div class="card-body py-1">
+        {% for a in assessments %}
+        <a class="timeline-item" href="{{ url_for('symptoms.detail', assessment_id=a.id) }}"><div class="flex-grow-1 min-w-0"><div class="small text-truncate">{{ a.description|truncate(70) }}</div><div class="small text-muted">{{ a.created_at|dt('%d %b, %I:%M %p') }}</div></div>{{ risk_badge(a.risk_level) }}</a>
+        {% else %}<div class="py-3">{{ empty('bi-clipboard2-pulse', 'No checks yet. Not feeling well? Describe it in your own words.') }}</div>{% endfor %}
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,15 @@
+{% extends "layout.html" %}
+{% from "partials/macros.html" import csrf %}
+{% block title %}Add hospital{% endblock %}
+{% block content %}
+<h1 class="page-title">Create hospital account</h1><p class="page-sub">The hospital will use these credentials to sign in. Share the temporary password securely.</p>
+<div class="card"><div class="card-body"><form method="post" class="row g-3">{{ csrf() }}
+<div class="col-md-6"><label class="form-label">Hospital name</label><input class="form-control{% if errors.hospital_name %} is-invalid{% endif %}" name="hospital_name" maxlength="160" value="{{ form.get('hospital_name','') }}" required>{% if errors.hospital_name %}<div class="invalid-feedback">{{ errors.hospital_name }}</div>{% endif %}</div>
+<div class="col-md-6"><label class="form-label">Contact person's name</label><input class="form-control{% if errors.contact_name %} is-invalid{% endif %}" name="contact_name" maxlength="120" value="{{ form.get('contact_name','') }}" required>{% if errors.contact_name %}<div class="invalid-feedback">{{ errors.contact_name }}</div>{% endif %}</div>
+<div class="col-md-6"><label class="form-label">Login email</label><input class="form-control{% if errors.email %} is-invalid{% endif %}" type="email" name="email" value="{{ form.get('email','') }}" required>{% if errors.email %}<div class="invalid-feedback">{{ errors.email }}</div>{% endif %}</div>
+<div class="col-md-6"><label class="form-label">Contact phone</label><input class="form-control{% if errors.phone %} is-invalid{% endif %}" name="phone" maxlength="20" value="{{ form.get('phone','') }}" required>{% if errors.phone %}<div class="invalid-feedback">{{ errors.phone }}</div>{% endif %}</div>
+<div class="col-12"><label class="form-label">Hospital address</label><textarea class="form-control{% if errors.address %} is-invalid{% endif %}" name="address" rows="2" maxlength="400" required>{{ form.get('address','') }}</textarea>{% if errors.address %}<div class="invalid-feedback">{{ errors.address }}</div>{% endif %}</div>
+<div class="col-md-6"><label class="form-label">Initial password</label><input class="form-control{% if errors.password %} is-invalid{% endif %}" type="password" name="password" autocomplete="new-password" required>{% if errors.password %}<div class="invalid-feedback">{{ errors.password }}</div>{% else %}<div class="form-text">Use a strong password and share it privately.</div>{% endif %}</div>
+<div class="col-12 d-flex gap-2"><button class="btn btn-primary" type="submit">Create hospital account</button><a class="btn btn-outline-secondary" href="{{ url_for('admin.hospitals') }}">Cancel</a></div>
+</form></div></div>
+{% endblock %}

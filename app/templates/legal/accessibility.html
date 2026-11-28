@@ -1,0 +1,24 @@
+{% extends "legal/_doc.html" %}
+{% block title %}Accessibility{% endblock %}
+{% block toc %}<a href="#standard">Our standard</a><a href="#features">What we do</a><a href="#limits">Known limitations</a><a href="#feedback">Feedback</a>{% endblock %}
+{% block doc %}
+<h1>Accessibility statement</h1>
+<p class="updated">Last updated {{ legal_updated }}</p>
+<p>HealthBridge is used by people who may be unwell, anxious, older or have low vision, so accessibility is part of how it is built rather than an extra.</p>
+<h2 id="standard">Our standard</h2>
+<p>We aim to meet the Web Content Accessibility Guidelines (WCAG) 2.2 at level AA.</p>
+<h2 id="features">What we do</h2>
+<ul><li>Text is set in Atkinson Hyperlegible Next, a typeface designed by the Braille Institute for readers with low vision.</li>
+<li>Every feature works with a keyboard alone, with a clearly visible focus outline and a “Skip to main content” link.</li>
+<li>Text and controls meet AA colour-contrast ratios, and status is never shown by colour alone: results also say LOW, IN RANGE, HIGH or NEEDS REVIEW.</li>
+<li>Touch targets are at least 44 pixels, forms have labels and specific error messages, and live updates are announced to screen readers.</li>
+<li>Animation is minimal and switched off when your device asks for reduced motion.</li>
+<li>Pages work when zoomed to 200% and on small screens.</li>
+<li>The emergency request can be sent by voice, by one button or by keyboard.</li></ul>
+<h2 id="limits">Known limitations</h2>
+<ul><li>Charts in the health tracker are visual; the same readings are listed in a table below each chart.</li>
+<li>Voice SOS depends on your browser's speech recognition and works best in Chrome and Edge. It recognises English only.</li>
+<li>Text read from scanned documents is only as good as the scan.</li></ul>
+<h2 id="feedback">Feedback</h2>
+<p>If something is hard to use, tell us at <a href="mailto:{{ contact_email }}">{{ contact_email }}</a> and we will reply within five working days.</p>
+{% endblock %}

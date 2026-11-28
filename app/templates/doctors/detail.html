@@ -1,0 +1,47 @@
+{% extends "layout.html" %}
+{% from "partials/macros.html" import csrf, sample_badge %}
+{% block title %}{{ doctor.name }}{% endblock %}
+{% block content %}
+<a class="small" href="{{ url_for('doctors.index') }}"><i class="bi bi-arrow-left"></i> All doctors</a>
+<div class="row g-4 mt-1">
+  <div class="col-lg-5">
+    <div class="card"><div class="card-body">
+      <div class="d-flex gap-3 mb-3 align-items-center">
+        {% if doctor.profile_image %}<img class="avatar avatar-lg" src="{{ doctor.profile_image }}" alt="">{% else %}<span class="avatar avatar-lg" aria-hidden="true">{{ doctor.initials }}</span>{% endif %}
+        <div><h1 class="h4 mb-0">{{ doctor.name }}</h1><div class="text-muted">{{ doctor.specialization.name if doctor.specialization else 'General' }}</div>{% if doctor.is_sample %}{{ sample_badge() }}{% endif %}</div>
+      </div>
+      {% if doctor.bio %}<p>{{ doctor.bio }}</p>{% endif %}
+      <dl class="row small mb-0">
+        <dt class="col-5 text-muted fw-normal">Qualifications</dt><dd class="col-7">{{ doctor.qualifications or '—' }}</dd>
+        <dt class="col-5 text-muted fw-normal">Experience</dt><dd class="col-7">{{ doctor.experience_years }} years</dd>
+        <dt class="col-5 text-muted fw-normal">Consultation fee</dt><dd class="col-7 fw-bold">₹{{ '{:,.0f}'.format(doctor.consultation_fee) }}</dd>
+        <dt class="col-5 text-muted fw-normal">Location</dt><dd class="col-7">{{ doctor.location or '—' }}</dd>
+        <dt class="col-5 text-muted fw-normal">Weekly hours</dt><dd class="col-7">{% for b in doctor.availability if b.is_active %}{{ b.weekday_name[:3] }} {{ b.start_time|t }}–{{ b.end_time|t }}<br>{% else %}Not set{% endfor %}</dd>
+      </dl>
+    </div></div>
+  </div>
+  <div class="col-lg-7">
+    <div class="card"><div class="card-header">{{ 'Reschedule appointment' if reschedule_id else 'Book an appointment' }}</div><div class="card-body">
+      {% if current_user.role != 'patient' %}<div class="alert alert-info mb-0">Only patient accounts can book appointments.</div>
+      {% elif not dates %}<div class="alert alert-warning mb-0">This doctor has no open dates in the next {{ config.APPOINTMENT_BOOKING_WINDOW_DAYS }} days.</div>
+      {% else %}
+      <form method="post" id="bookForm" action="{{ url_for('appointments.reschedule', appointment_id=reschedule_id) if reschedule_id else url_for('appointments.book') }}" data-slots-url="{{ url_for('doctors.slots', doctor_id=doctor.id) }}">{{ csrf() }}
+        <input type="hidden" name="doctor_id" value="{{ doctor.id }}"><input type="hidden" name="date" id="dateInput"><input type="hidden" name="time" id="timeInput">
+        <div class="fw-semibold mb-2">1. Choose a date</div>
+        <div class="date-scroll mb-3" role="radiogroup" aria-label="Available dates">
+          {% for d in dates %}<button type="button" class="date-pill" data-date="{{ d.isoformat() }}" role="radio" aria-checked="false"><small>{{ d.strftime('%a') }}</small><b>{{ d.day }}</b><small>{{ d.strftime('%b') }}</small></button>{% endfor %}
+        </div>
+        <div class="fw-semibold mb-2">2. Choose a time</div>
+        <div id="slots" class="mb-3 text-muted small">Select a date to see open time slots.</div>
+        {% if not reschedule_id %}
+        <div class="mb-3"><label class="form-label" for="reason">Reason for visit <span class="text-muted fw-normal">(optional)</span></label><textarea class="form-control" id="reason" name="reason" rows="2" maxlength="500" placeholder="Briefly describe why you want to see the doctor"></textarea></div>
+        {% endif %}
+        <button class="btn btn-primary" type="submit" id="bookBtn" disabled><i class="bi bi-calendar-check"></i> {{ 'Confirm new time' if reschedule_id else 'Confirm booking' }}</button>
+        <span class="small text-muted ms-2" id="chosen"></span>
+      </form>
+      {% endif %}
+    </div></div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ asset('js/booking.js') }}" defer></script>{% endblock %}

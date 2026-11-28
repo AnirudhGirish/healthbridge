@@ -1,0 +1,62 @@
+{% extends "layout.html" %}
+{% from "partials/macros.html" import csrf, post_button, empty %}
+{% block title %}Health tracker{% endblock %}
+{% macro m_form(id, action) %}
+<form method="post" action="{{ action }}" id="{{ id }}" class="row g-3">{{ csrf() }}
+  <div class="col-12"><label class="form-label">Date &amp; time *</label><input class="form-control" type="datetime-local" name="measured_at" value="{{ now_value }}" max="{{ now_value }}" required></div>
+  <div class="col-6"><label class="form-label">Systolic (mmHg)</label><input class="form-control" type="number" name="systolic" min="50" max="300"></div>
+  <div class="col-6"><label class="form-label">Diastolic (mmHg)</label><input class="form-control" type="number" name="diastolic" min="30" max="200"></div>
+  <div class="col-6"><label class="form-label">Blood glucose (mg/dL)</label><input class="form-control" type="number" step="0.1" name="glucose" min="10" max="1000"></div>
+  <div class="col-6"><label class="form-label">Weight (kg)</label><input class="form-control" type="number" step="0.1" name="weight" min="1" max="500"></div>
+  <div class="col-6"><label class="form-label">Heart rate (bpm)</label><input class="form-control" type="number" name="heart_rate" min="20" max="300"></div>
+  <div class="col-12"><label class="form-label">Notes</label><textarea class="form-control" name="notes" rows="2" maxlength="500"></textarea></div>
+  <div class="col-12 small text-muted">Enter at least one measurement. Leave the others blank.</div>
+  <div class="col-12"><button class="btn btn-primary" type="submit">Save measurement</button></div>
+</form>
+{% endmacro %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+  <div><h1 class="page-title">Health tracker</h1><p class="page-sub">Record measurements and watch your trends. Charts show only data you have entered.</p></div>
+  <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addModal"><i class="bi bi-plus-lg"></i> Add measurement</button>
+</div>
+<form class="card mb-4" method="get"><div class="card-body row g-3 align-items-end">
+  <div class="col-sm-4 col-md-3"><label class="form-label" for="from">From</label><input class="form-control" type="date" id="from" name="from" value="{{ start.isoformat() if start }}"></div>
+  <div class="col-sm-4 col-md-3"><label class="form-label" for="to">To</label><input class="form-control" type="date" id="to" name="to" value="{{ end.isoformat() if end }}"></div>
+  <div class="col-sm-4 col-md-3 d-flex gap-2"><button class="btn btn-primary" type="submit">Filter</button><a class="btn btn-outline-secondary" href="{{ url_for('health.index') }}">Reset</a></div>
+</div></form>
+
+<div id="chartsArea" data-url="{{ url_for('health.data') }}{% if request.query_string %}?{{ request.query_string.decode() }}{% endif %}">
+  <div class="row g-4 mb-4">
+    {% for key, title in [('bp', 'Blood pressure (mmHg)'), ('glucose', 'Blood glucose (mg/dL)'), ('weight', 'Weight (kg)'), ('hr', 'Heart rate (bpm)')] %}
+    <div class="col-lg-6"><div class="card h-100"><div class="card-header">{{ title }}</div><div class="card-body">
+      <div style="position:relative;height:240px"><canvas id="chart-{{ key }}" role="img" aria-label="{{ title }} trend chart"></canvas></div>
+      <div class="empty-state d-none" id="empty-{{ key }}"><i class="bi bi-graph-up"></i>No readings in this period.</div>
+    </div></div></div>{% endfor %}
+  </div>
+</div>
+
+<div class="card"><div class="card-header">Measurement history ({{ items|length }})</div><div class="card-body">
+  {% if items %}<div class="table-responsive"><table class="table table-stack mb-0"><thead><tr><th>Date &amp; time</th><th>Blood pressure</th><th>Glucose</th><th>Weight</th><th>Heart rate</th><th>Notes</th><th></th></tr></thead><tbody>
+    {% for m in items %}<tr id="m-{{ m.id }}"><td data-label="Date" class="text-nowrap">{{ m.measured_at|ldt }}</td>
+      <td data-label="BP">{% if m.systolic %}{{ m.systolic }}/{{ m.diastolic }}{% else %}—{% endif %}</td>
+      <td data-label="Glucose">{{ ('%g'|format(m.glucose|float)) if m.glucose is not none else '—' }}</td>
+      <td data-label="Weight">{{ ('%g'|format(m.weight|float)) if m.weight is not none else '—' }}</td>
+      <td data-label="HR">{{ m.heart_rate or '—' }}</td><td data-label="Notes">{{ m.notes or '' }}</td>
+      <td class="text-nowrap text-end">
+        <button class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#editModal" data-fill="#editForm" data-action="{{ url_for('health.edit', measurement_id=m.id) }}" aria-label="Edit"
+          data-values='{{ {"measured_at": m.measured_at.strftime("%Y-%m-%dT%H:%M"), "systolic": m.systolic, "diastolic": m.diastolic, "glucose": ("%g"|format(m.glucose|float)) if m.glucose is not none else "", "weight": ("%g"|format(m.weight|float)) if m.weight is not none else "", "heart_rate": m.heart_rate, "notes": m.notes or ""}|tojson|forceescape }}'><i class="bi bi-pencil"></i></button>
+        {{ post_button(url_for('health.delete', measurement_id=m.id), '', 'btn btn-sm btn-outline-danger', confirm='Delete this measurement?', icon='bi-trash') }}</td></tr>{% endfor %}
+  </tbody></table></div>{% else %}{{ empty('bi-heart-pulse', 'No measurements in this period.') }}{% endif %}
+</div></div>
+
+<div class="modal fade" id="addModal" tabindex="-1" aria-labelledby="addT" aria-hidden="true"><div class="modal-dialog modal-dialog-scrollable"><div class="modal-content">
+  <div class="modal-header"><h2 class="modal-title h5" id="addT">Add measurement</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+  <div class="modal-body">{{ m_form('addForm', url_for('health.add')) }}</div></div></div></div>
+<div class="modal fade" id="editModal" tabindex="-1" aria-labelledby="editT" aria-hidden="true"><div class="modal-dialog modal-dialog-scrollable"><div class="modal-content">
+  <div class="modal-header"><h2 class="modal-title h5" id="editT">Edit measurement</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+  <div class="modal-body">{{ m_form('editForm', '') }}</div></div></div></div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ asset('vendor/chartjs/chart.umd.min.js') }}" defer></script>
+<script src="{{ asset('js/health.js') }}" defer></script>
+{% endblock %}

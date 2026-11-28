@@ -1,0 +1,15 @@
+{% extends "layout.html" %}
+{% from "partials/macros.html" import post_button, status_badge, empty %}
+{% block title %}Appointments{% endblock %}
+{% block content %}
+<h1 class="page-title">Appointments</h1><p class="page-sub">All bookings across the platform.</p>
+<form class="mb-3 d-flex gap-2" method="get"><select class="form-select w-auto" name="status" aria-label="Status"><option value="">All statuses</option>{% for s in statuses %}<option {% if status == s %}selected{% endif %}>{{ s }}</option>{% endfor %}</select><button class="btn btn-primary" type="submit">Filter</button></form>
+<div class="card"><div class="card-body">{% if items %}<div class="table-responsive"><table class="table table-stack mb-0"><thead><tr><th>#</th><th>Date</th><th>Time</th><th>Patient</th><th>Doctor</th><th>Status</th><th></th></tr></thead><tbody>
+  {% for a in items %}<tr><td data-label="#">{{ a.id }}</td><td data-label="Date" class="text-nowrap">{{ a.appt_date|d }}</td><td data-label="Time">{{ a.start_time|t }}</td><td data-label="Patient">{{ a.patient.full_name }}</td><td data-label="Doctor">{{ a.doctor.name }}</td><td data-label="Status">{{ status_badge(a.status) }}</td>
+    <td class="text-end text-nowrap">
+      <form method="post" action="{{ url_for('admin.appointment_status', appointment_id=a.id) }}" class="d-inline-flex gap-1">{% from "partials/macros.html" import csrf %}{{ csrf() }}
+        {% if a.status == 'pending' %}<button class="btn btn-sm btn-outline-success" name="status" value="confirmed">Confirm</button>{% endif %}
+        {% if a.status == 'confirmed' %}<button class="btn btn-sm btn-outline-primary" name="status" value="completed">Complete</button>{% endif %}
+        {% if a.is_active %}<button class="btn btn-sm btn-outline-danger" name="status" value="cancelled" data-confirm-click="Cancel this appointment?">Cancel</button>{% endif %}</form></td></tr>{% endfor %}
+</tbody></table></div>{% else %}{{ empty('bi-calendar-x', 'No appointments.') }}{% endif %}</div></div>
+{% endblock %}

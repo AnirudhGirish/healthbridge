@@ -1,0 +1,24 @@
+{% extends "layout.html" %}
+{% from "partials/macros.html" import risk_badge, empty, post_button %}
+{% block title %}Assessment history{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+  <div><h1 class="page-title">Symptom check history</h1><p class="page-sub">Your previous symptom assessments.</p></div>
+  <a class="btn btn-primary" href="{{ url_for('symptoms.new') }}"><i class="bi bi-plus-lg"></i> New assessment</a>
+</div>
+<div class="card"><div class="card-body">
+  {% if items %}
+  <div class="table-responsive"><table class="table table-stack mb-0">
+    <thead><tr><th>Date</th><th>Description</th><th>Symptoms understood</th><th>Risk</th><th></th></tr></thead><tbody>
+    {% for a in items %}<tr>
+      <td data-label="Date" class="text-nowrap">{{ a.created_at|dt }}</td>
+      <td data-label="Description">{{ a.description|truncate(80) }}</td>
+      <td data-label="Symptoms">{{ (a.recognized_symptoms or [])|map(attribute='label')|join(', ') or '—' }}</td>
+      <td data-label="Risk">{{ risk_badge(a.risk_level) }}</td>
+      <td class="text-nowrap text-end"><a class="btn btn-sm btn-outline-primary" href="{{ url_for('symptoms.detail', assessment_id=a.id) }}">View</a>
+        {{ post_button(url_for('symptoms.delete', assessment_id=a.id), '', 'btn btn-sm btn-outline-danger', confirm='Delete this assessment permanently?', icon='bi-trash') }}</td>
+    </tr>{% endfor %}
+    </tbody></table></div>
+  {% else %}{{ empty('bi-clipboard2-pulse', 'You have not completed any assessments yet.') }}{% endif %}
+</div></div>
+{% endblock %}

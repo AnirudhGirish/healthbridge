@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% from "partials/macros.html" import csrf, field, password_field %}
+{% block title %}Create your account{% endblock %}
+{% block body %}
+<div class="auth-wrap">
+  {% set side_title = "Set up once. Have it all when it counts." %}
+  {% include "partials/auth_side.html" %}
+  <main class="auth-form" id="main"><div>
+    <a class="brand d-lg-none mb-4" href="{{ url_for('main.index') }}"><img src="{{ asset('images/logo.svg') }}" alt="" width="32" height="32"><span>Health<b>Bridge</b></span></a>
+    <h1>Create your account</h1><p class="text-muted mb-4">Free, and it takes about a minute. You must be 18 or older.</p>
+    {% if errors %}<div class="alert alert-danger" role="alert" tabindex="-1" id="formErrors">Please fix the {{ errors|length }} highlighted field{{ '' if errors|length == 1 else 's' }}.</div>{% endif %}
+    <form method="post" novalidate data-loading="Creating your account…" id="registerForm">{{ csrf() }}
+      {{ field('full_name', 'Full name', form.full_name, error=errors.full_name, required=True, autocomplete='name') }}
+      {{ field('email', 'Email', form.email, type='email', error=errors.email, required=True, autocomplete='email', attrs='inputmode="email"') }}
+      <div class="row g-sm-3"><div class="col-sm-6">{{ field('phone', 'Phone number', form.phone, type='tel', error=errors.phone, required=True, placeholder='+91 98765 43210', autocomplete='tel') }}</div>
+        <div class="col-sm-6">{{ field('date_of_birth', 'Date of birth', form.date_of_birth, type='date', error=errors.date_of_birth, required=True, attrs='max="' ~ today.isoformat() ~ '"', autocomplete='bday') }}</div></div>
+      {{ password_field('password', 'Password', error=errors.password, autocomplete='new-password', rules=True) }}
+      {{ password_field('confirm_password', 'Confirm password', error=errors.confirm_password, autocomplete='new-password') }}
+      <fieldset class="mb-4">
+        <legend class="visually-hidden">Agreements</legend>
+        <div class="form-check mb-2">
+          <input class="form-check-input{% if errors.accept_terms %} is-invalid{% endif %}" type="checkbox" name="accept_terms" id="acceptTerms" value="1" {% if form.accept_terms %}checked{% endif %} required>
+          <label class="form-check-label" for="acceptTerms">I agree to the <a href="{{ url_for('main.terms') }}" target="_blank" rel="noopener">Terms of Service</a> and <a href="{{ url_for('main.privacy') }}" target="_blank" rel="noopener">Privacy Policy</a>.</label>
+          {% if errors.accept_terms %}<div class="invalid-feedback d-block">{{ errors.accept_terms }}</div>{% endif %}
+        </div>
+        <div class="form-check">
+          <input class="form-check-input{% if errors.consent_health %} is-invalid{% endif %}" type="checkbox" name="consent_health" id="consentHealth" value="1" {% if form.consent_health %}checked{% endif %} required>
+          <label class="form-check-label" for="consentHealth">I consent to HealthBridge storing and processing my health information to provide the service, as described in the Privacy Policy. I can withdraw this by deleting my account.</label>
+          {% if errors.consent_health %}<div class="invalid-feedback d-block">{{ errors.consent_health }}</div>{% endif %}
+        </div>
+      </fieldset>
+      <button class="btn btn-primary btn-lg w-100" type="submit">Create account</button>
+    </form>
+    <p class="mt-4 mb-0">Already have an account? <a class="fw-bold" href="{{ url_for('auth.login') }}">Log in</a></p>
+  </div></main>
+</div>
+{% endblock %}

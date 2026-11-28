@@ -1,0 +1,135 @@
+{% extends "layout.html" %}
+{% from "partials/macros.html" import csrf, risk_badge, disclaimer, post_button %}
+{% macro source_link(text) %}{% set parts = (text or '').split(' – ') %}{% if parts|length == 2 and parts[1].startswith('https://') %}<a href="{{ parts[1] }}" target="_blank" rel="noopener noreferrer">{{ parts[0] }}</a>{% else %}{{ text }}{% endif %}{% endmacro %}
+{% block title %}Assessment result{% endblock %}
+{% set ai = a.ai_analysis or {} %}
+{% set ai_ok = ai.get('status') == 'completed' %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+  <div><h1 class="page-title">Your results</h1><p class="page-sub">Assessed on {{ a.created_at|dt }}</p></div>
+  <div class="d-flex gap-2 no-print"><a class="btn btn-outline-primary" href="{{ url_for('symptoms.new') }}"><i class="bi bi-plus-lg"></i> New assessment</a>
+    <button class="btn btn-outline-secondary" type="button" data-print><i class="bi bi-printer"></i> Print</button></div>
+</div>
+
+<div class="risk-banner risk-{{ a.risk_level }} mb-4" role="status">
+  <div class="d-flex align-items-center gap-3 flex-wrap">
+    <i class="bi {{ {'Low':'bi-check-circle-fill','Moderate':'bi-exclamation-circle-fill','High':'bi-exclamation-triangle-fill','Urgent':'bi-exclamation-octagon-fill'}[a.risk_level] }} display-6"></i>
+    <div class="flex-grow-1"><div class="small fw-bold opacity-75">Urgency</div><div class="h3 mb-0">{{ a.risk_level }}</div>
+      <div>{{ {'Low':'Monitor your symptoms and see a doctor if they persist or worsen.','Moderate':'Consider consulting a healthcare professional soon.','High':'Seek prompt medical evaluation – today if possible.','Urgent':'Seek emergency medical care now.'}[a.risk_level] }}</div></div>
+    {% if a.risk_level == 'Urgent' %}<a class="btn btn-light btn-lg text-danger fw-bold" href="tel:112"><i class="bi bi-telephone-fill"></i> Call 112</a>
+    {% elif a.risk_level == 'High' %}<a class="btn btn-outline-dark" href="tel:112"><i class="bi bi-telephone"></i> 112 if it worsens</a>{% endif %}
+  </div>
+  {% if a.risk_reasons %}<details class="mt-2"><summary class="small fw-semibold" style="cursor:pointer">Why this urgency level?</summary>
+    <ul class="small mb-0 mt-1">{% for r in a.risk_reasons %}<li>{{ r }}</li>{% endfor %}</ul></details>{% endif %}
+</div>
+
+{% if a.red_flags %}
+<div class="card border-danger mb-4"><div class="card-header text-danger"><i class="bi bi-exclamation-octagon-fill me-2"></i>Warning signs that need immediate attention</div><div class="card-body">
+  {% for f in a.red_flags %}<div class="mb-2"><b>{{ f.label }}</b> <span class="badge risk-{{ f.level }}">{{ f.level }}</span><div>{{ f.guidance }}</div></div>{% endfor %}
+</div></div>
+{% endif %}
+{% if a.is_uncertain %}
+<div class="alert alert-warning"><i class="bi bi-question-circle-fill"></i> <b>The local engine could not confidently match your description to symptoms it knows.</b>
+  {% if ai.get('references') %}Information retrieved from trusted medical sources is shown below, but{% endif %} please have your symptoms evaluated by a healthcare professional.</div>
+{% endif %}
+
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="card mb-4"><div class="card-header">Symptoms identified</div><div class="card-body">
+      <p class="text-muted small mb-1">What you wrote</p><blockquote class="border-start border-3 ps-3">{{ a.description }}</blockquote>
+      <p class="text-muted small mb-1">Recognised by the HealthBridge safety engine</p>
+      <div class="mb-2">{% for s in a.recognized_symptoms or [] %}<span class="symptom-chip">{{ s.label }}</span>{% else %}<span class="text-muted small">None recognised</span>{% endfor %}</div>
+      {% if ai_ok and ai.get('extracted_symptoms') %}
+      <p class="text-muted small mb-1">Understood by the AI (matched to the medical dataset vocabulary)</p>
+      <div class="mb-2">{% for s in ai.extracted_symptoms %}<span class="symptom-chip {{ 'negated' if s.negated }}" title="{{ s.patient_phrase }}">{{ s.canonical_symptom }}{% if s.negated %} (absent){% endif %}</span>{% endfor %}</div>
+      {% endif %}
+      {% if ai_ok and ai.get('unrecognized_phrases') %}<p class="text-muted small mb-1">Described but not in the dataset</p>
+        <div class="mb-2">{% for p in ai.unrecognized_phrases %}<span class="badge badge-soft">{{ p }}</span> {% endfor %}</div>{% endif %}
+      {% if a.negated_symptoms %}<p class="text-muted small mb-1 mt-2">You said you do <b>not</b> have</p><div>{% for s in a.negated_symptoms %}<span class="symptom-chip negated">{{ s.label }}</span>{% endfor %}</div>{% endif %}
+      <hr><dl class="row small mb-0">
+        <dt class="col-sm-4 text-muted fw-normal">Started</dt><dd class="col-sm-8">{{ a.onset or '—' }}</dd>
+        <dt class="col-sm-4 text-muted fw-normal">Duration</dt><dd class="col-sm-8">{{ a.duration or (ai.get('duration') if ai_ok else none) or '—' }}</dd>
+        <dt class="col-sm-4 text-muted fw-normal">Severity</dt><dd class="col-sm-8">{{ a.severity or '—' }}</dd>
+        <dt class="col-sm-4 text-muted fw-normal">Course</dt><dd class="col-sm-8">{{ a.progression or '—' }}</dd>
+        <dt class="col-sm-4 text-muted fw-normal">Experienced before</dt><dd class="col-sm-8">{{ a.experienced_before or '—' }}</dd>
+        {% if ai_ok and ai.get('body_parts') %}<dt class="col-sm-4 text-muted fw-normal">Body area</dt><dd class="col-sm-8">{{ ai.body_parts|join(', ') }}</dd>{% endif %}
+      </dl>
+      {% if ai.get('status') == 'unavailable' %}<div class="small text-muted mt-2"><i class="bi bi-info-circle"></i> AI analysis was unavailable for this assessment; results come from the local engine.</div>{% endif %}
+    </div></div>
+
+    <div class="card mb-4"><div class="card-header">Possible conditions and why they may be relevant</div><div class="card-body">
+      <p class="small text-muted">These are possibilities to discuss with a clinician – <b>not a diagnosis</b>. No probabilities are given because this tool cannot calculate them reliably.</p>
+      {% for r in a.results %}
+        <div class="border rounded-3 p-3 mb-3">
+          <h3 class="h6 mb-1">{{ r.condition_name }}</h3>
+          <p class="mb-1">{{ r.explanation }}</p>
+          {% if r.matched_symptoms %}<p class="small mb-1"><b>Why it is listed:</b> it commonly involves {{ r.matched_symptoms|join(', ') }}, which you described.</p>{% endif %}
+          {% if r.caution %}<p class="small text-warning-emphasis mb-1"><i class="bi bi-exclamation-triangle"></i> {{ r.caution }}</p>{% endif %}
+          {% if r.source %}<p class="small text-muted mb-0">Source: {{ source_link(r.source) }}</p>{% endif %}
+        </div>
+      {% endfor %}
+      {% if ai_ok and ai.get('possible_matches') %}
+        <h3 class="h6 mt-3">Conditions in the medical dataset that share your symptoms</h3>
+        <p class="small text-muted">From about 190,000 recorded symptom–disease observations. A match only means the symptoms overlap.</p>
+        <ul class="list-unstyled small mb-0">
+        {% for m in ai.possible_matches[:6] %}<li class="mb-2"><b>{{ m.disease|title }}</b>
+          {% if m.matched_symptoms %} – shares {{ m.matched_symptoms|join(', ') }}{% endif %}
+          {% if m.total_records %}<span class="text-muted"> ({{ m.any_symptom_records }} of {{ m.total_records }} recorded cases include at least one of these)</span>{% endif %}</li>{% endfor %}
+        </ul>
+      {% endif %}
+      {% if not a.results and not (ai_ok and ai.get('possible_matches')) %}
+        <p class="text-muted mb-0">No specific conditions could be matched{% if a.is_uncertain %} to what you described{% endif %}. Please consult a healthcare professional.</p>
+      {% endif %}
+    </div></div>
+
+    {% if ai.get('references') %}
+    <div class="card mb-4"><div class="card-header">Medical information from trusted sources</div><div class="card-body">
+      {% for ref in ai.references %}
+        <div class="{{ 'border-top pt-3 mt-3' if not loop.first }}">
+          <h3 class="h6">{{ ref.term|capitalize }} {% if ref.kind == 'unrecognised' %}<span class="badge badge-soft">not in the local database – retrieved live</span>{% endif %}</h3>
+          {% set p = ref.payload or {} %}
+          {% if p.get('overview') %}<p class="small">{{ p.overview }}</p>
+            <div class="row small">
+              {% for key, label in [('possible_causes','Possible causes'), ('associated_symptoms','Often occurs with'), ('warning_signs','Get urgent help if'), ('next_steps','Next steps')] %}
+              {% if p.get(key) %}<div class="col-md-6 mb-2"><b class="{{ 'text-danger' if key == 'warning_signs' }}">{{ label }}</b><ul class="mb-0">{% for i in p[key] %}<li>{{ i }}</li>{% endfor %}</ul></div>{% endif %}
+              {% endfor %}
+            </div>
+            <p class="small text-muted mb-1"><i class="bi bi-stars"></i> Summary generated by AI from web sources – general information, not personal advice.</p>
+          {% endif %}
+          {% if ref.topics or p.get('medlineplus') %}
+            <ul class="small mb-1">{% for t in (ref.topics or p.medlineplus)[:3] %}<li><a href="{{ t.url }}" target="_blank" rel="noopener noreferrer">{{ t.title }}</a> <span class="text-muted">– MedlinePlus</span>
+              {% if t.summary and not p.get('overview') %}<div class="text-muted">{{ t.summary|truncate(260) }}</div>{% endif %}</li>{% endfor %}</ul>
+          {% endif %}
+          {% if ref.sources %}<details class="small"><summary style="cursor:pointer">Sources ({{ ref.sources|length }})</summary><ul class="mb-0">{% for s in ref.sources %}<li><a href="{{ s.url }}" target="_blank" rel="noopener noreferrer">{{ s.title|truncate(80) }}</a></li>{% endfor %}</ul></details>{% endif %}
+        </div>
+      {% endfor %}
+    </div></div>
+    {% endif %}
+  </div>
+
+  <div class="col-lg-5">
+    {% set questions = (ai.get('follow_up_questions') if ai_ok else []) or [] %}
+    {% set extra = [] %}
+    {% if not a.duration %}{% set _ = extra.append('How long have the symptoms lasted, and are they constant or do they come and go?') %}{% endif %}
+    {% if not a.conditions and not a.medications %}{% set _ = extra.append('Do you have any long-term conditions or take regular medicines? These change how urgent symptoms are.') %}{% endif %}
+    {% if questions or extra %}
+    <div class="card mb-4"><div class="card-header">Follow-up questions</div><div class="card-body">
+      <p class="small text-muted">Answers to these help a doctor – or a new assessment – judge your symptoms more accurately.</p>
+      <ul class="mb-0">{% for q in (questions + extra)[:5] %}<li class="mb-1">{{ q }}</li>{% endfor %}</ul>
+    </div></div>
+    {% endif %}
+    <div class="card mb-4"><div class="card-header">Recommended next steps</div><div class="card-body">
+      <ul class="list-unstyled mb-0">{% for r in a.recommendations or [] %}<li class="d-flex gap-2 mb-2"><i class="bi bi-arrow-right-circle-fill" style="color:var(--hb-primary)"></i><span>{{ r }}</span></li>{% endfor %}</ul>
+    </div></div>
+    <div class="card mb-4 no-print"><div class="card-header">Get care</div><div class="card-body d-grid gap-2">
+      {% if a.risk_level in ('Urgent', 'High') %}<a class="btn btn-danger" href="{{ url_for('emergency.index') }}"><i class="bi bi-exclamation-octagon-fill"></i> Emergency SOS</a>{% endif %}
+      <a class="btn btn-primary" href="{{ url_for('doctors.index') }}"><i class="bi bi-search-heart"></i> Find a doctor</a>
+      <a class="btn btn-outline-primary" href="{{ url_for('symptoms.history') }}"><i class="bi bi-clock-history"></i> Assessment history</a>
+      <a class="btn btn-outline-secondary" href="{{ url_for('dashboard.index') }}"><i class="bi bi-grid-1x2"></i> Dashboard</a>
+    </div></div>
+    <div class="card mb-4"><div class="card-header">Sources used by the local engine</div><div class="card-body small">
+      <ul class="mb-0">{% for key, s in sources.items() %}<li>{{ source_link(s) }}</li>{% endfor %}</ul></div></div>
+    {{ disclaimer("Preliminary information only (rule-based engine v" ~ (a.engine_version or '1.0') ~ (", plus AI assistance" if ai_ok else "") ~ "). It is not a diagnosis, never recommends medicines or doses, and cannot recognise every symptom or condition. If you feel worse or are worried, seek medical care.") }}
+  </div>
+</div>
+{% endblock %}

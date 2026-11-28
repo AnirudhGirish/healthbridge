@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% from "partials/macros.html" import csrf, field %}
+{% block title %}Reset your password{% endblock %}
+{% block body %}
+<div class="auth-wrap">
+  {% include "partials/auth_side.html" %}
+  <main class="auth-form" id="main"><div>
+    <h1>Reset your password</h1>
+    {% if enabled %}
+    <p class="text-muted mb-4">Enter the email you registered with. If it belongs to an account, we will send a link that works for 30 minutes.</p>
+    <form method="post" data-loading="Sending link…">{{ csrf() }}
+      {{ field('email', 'Email', type='email', required=True, autocomplete='email', attrs='inputmode="email"') }}
+      <button class="btn btn-primary btn-lg w-100" type="submit">Send reset link</button>
+    </form>
+    {% else %}
+    <p class="text-muted">Password reset by email is coming soon. Until then, if you cannot log in, write to <a href="mailto:{{ contact_email }}">{{ contact_email }}</a> from the email address on your account.</p>
+    {% endif %}
+    <p class="mt-4 mb-0"><a href="{{ url_for('auth.login') }}">Back to log in</a></p>
+  </div></main>
+</div>
+{% endblock %}

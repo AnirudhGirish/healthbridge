@@ -1,0 +1,20 @@
+.env
+*.pyc
+__pycache__/
+venv/
+.venv/
+private_uploads/*
+!private_uploads/.gitkeep
+instance/
+*.log
+.pytest_cache/
+.coverage
+htmlcov/
+.idea/
+.vscode/
+
+# Ignore unused original dataset
+/app/data/datasets/medical_symptoms.csv
+
+# Ignore duplicate nested project folder
+/healthbridge/

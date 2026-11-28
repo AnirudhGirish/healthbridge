@@ -1,0 +1,32 @@
+{% extends "layout.html" %}
+{% from "partials/macros.html" import sample_badge, empty %}
+{% block title %}Find a doctor{% endblock %}
+{% block content %}
+<h1 class="page-title">Find a doctor</h1><p class="page-sub">Search the directory and book an appointment.</p>
+<form class="card mb-4" method="get"><div class="card-body"><div class="row g-3 align-items-end">
+  <div class="col-md-4"><label class="form-label" for="q">Name, specialization or location</label><div class="input-group"><span class="input-group-text bg-white"><i class="bi bi-search"></i></span><input class="form-control" id="q" name="q" value="{{ f.q }}" placeholder="e.g. cardiology"></div></div>
+  <div class="col-md-3"><label class="form-label" for="spec">Specialization</label><select class="form-select" id="spec" name="specialization"><option value="">All</option>{% for s in specializations %}<option value="{{ s.id }}" {% if f.specialization == s.id %}selected{% endif %}>{{ s.name }}</option>{% endfor %}</select></div>
+  <div class="col-md-2"><label class="form-label" for="day">Available on</label><select class="form-select" id="day" name="day"><option value="">Any day</option>{% for d in weekdays %}<option value="{{ loop.index0 }}" {% if f.day == loop.index0 %}selected{% endif %}>{{ d }}</option>{% endfor %}</select></div>
+  <div class="col-md-2"><label class="form-label" for="fee">Max fee (₹)</label><input class="form-control" type="number" min="0" id="fee" name="max_fee" value="{{ f.max_fee }}" placeholder="Any"></div>
+  <div class="col-md-1 d-grid"><button class="btn btn-primary" type="submit" aria-label="Search"><i class="bi bi-funnel"></i></button></div>
+</div></div></form>
+<p class="text-muted small">{{ doctors|length }} doctor{{ '' if doctors|length == 1 else 's' }} found</p>
+<div class="row g-4">
+  {% for d in doctors %}
+  <div class="col-md-6 col-xl-4"><div class="card card-hover h-100"><div class="card-body d-flex flex-column">
+    <div class="d-flex gap-3 mb-3">
+      {% if d.profile_image %}<img class="avatar avatar-md" src="{{ d.profile_image }}" alt="">{% else %}<span class="avatar avatar-md" aria-hidden="true">{{ d.initials }}</span>{% endif %}
+      <div><h2 class="h6 mb-0">{{ d.name }}</h2><div class="text-muted small">{{ d.specialization.name if d.specialization else 'General' }}</div>{% if d.is_sample %}{{ sample_badge() }}{% endif %}</div>
+    </div>
+    <ul class="list-unstyled small mb-3">
+      <li><i class="bi bi-mortarboard text-muted me-2"></i>{{ d.qualifications or '—' }}</li>
+      <li><i class="bi bi-briefcase text-muted me-2"></i>{{ d.experience_years }} years experience</li>
+      <li><i class="bi bi-geo-alt text-muted me-2"></i>{{ d.location or '—' }}</li>
+      <li><i class="bi bi-calendar3 text-muted me-2"></i>{% for w in d.available_weekdays %}{{ weekdays[w][:3] }}{{ ', ' if not loop.last }}{% else %}No availability set{% endfor %}</li>
+    </ul>
+    <div class="mt-auto d-flex justify-content-between align-items-center"><span class="fw-bold">₹{{ '{:,.0f}'.format(d.consultation_fee) }} <small class="text-muted fw-normal">/ visit</small></span>
+      <a class="btn btn-primary btn-sm" href="{{ url_for('doctors.detail', doctor_id=d.id) }}">View &amp; book</a></div>
+  </div></div></div>
+  {% else %}<div class="col-12"><div class="card"><div class="card-body">{{ empty('bi-person-x', 'No doctors match your search.') }}</div></div></div>{% endfor %}
+</div>
+{% endblock %}

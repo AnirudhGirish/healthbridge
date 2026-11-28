@@ -1,0 +1,148 @@
+{% extends "layout.html" %}
+{% from "partials/macros.html" import csrf, status_badge, post_button, empty, disclaimer %}
+{% from "reports/_parts.html" import patient_cell, date_cell, status_pill, field_list, medicines_table %}
+{% block title %}{{ r.original_filename }}{% endblock %}
+{% set low_words = (r.low_confidence_words or [])|map(attribute='text')|list %}
+{% set s = r.structured_data or {} %}
+{% set f = s.get('fields', {}) %}
+{% set ai_fields = s.get('ai_fields', []) %}
+{% block content %}
+<a class="small" href="{{ url_for('reports.index', category=r.category) }}"><i class="bi bi-arrow-left"></i> {{ 'Needs sorting' if r.category == 'Other' else r.category }} reports</a>
+<div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mt-2">
+  <div><h1 class="page-title">{{ r.original_filename }}</h1>
+    <p class="page-sub">Uploaded {{ r.created_at|dt }}, {{ r.page_count or 1 }} page{{ '' if (r.page_count or 1) == 1 else 's' }}, {{ (r.file_size / 1024)|round|int }} KB{% if r.ai_assisted %}. <i class="bi bi-stars" aria-hidden="true"></i> Read with AI assistance{% endif %}</p></div>
+  <div class="d-flex gap-2 flex-wrap">
+    <a class="btn btn-outline-primary" target="_blank" rel="noopener" href="{{ url_for('reports.file', report_id=r.id) }}"><i class="bi bi-eye"></i> Open original</a>
+    <a class="btn btn-outline-secondary" href="{{ url_for('reports.file', report_id=r.id, download=1) }}"><i class="bi bi-download"></i> Download</a>
+    <form method="post" action="{{ url_for('reports.rescan', report_id=r.id) }}" class="d-inline" data-loading="Scanning…">{{ csrf() }}
+      <button class="btn btn-outline-secondary" type="submit"><i class="bi bi-arrow-repeat"></i> Rescan</button></form>
+    {% if ai_available %}<form method="post" action="{{ url_for('reports.rescan', report_id=r.id) }}" class="d-inline" data-loading="Reading with AI…" data-confirm="This sends the document to Google Gemini to read it. Continue?">{{ csrf() }}<input type="hidden" name="use_ai" value="1">
+      <button class="btn btn-outline-secondary" type="submit"><i class="bi bi-stars"></i> Rescan with AI</button></form>{% endif %}
+    {{ post_button(url_for('reports.delete', report_id=r.id), 'Delete', 'btn btn-outline-danger', confirm='Delete this report and its extracted data permanently?', icon='bi-trash') }}
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-sm-6 col-xl"><div class="card h-100"><div class="card-body"><div class="small text-muted">Patient (read from document)</div>
+    <div class="fw-semibold">{{ patient_cell(r) }}</div>
+    {% if r.name_needs_review %}<form method="post" action="{{ url_for('reports.update_meta', report_id=r.id) }}" class="mt-2 d-flex gap-1">{{ csrf() }}<input type="hidden" name="confirm_name" value="1">
+      <input class="form-control form-control-sm" name="patient_name" value="{{ r.patient_name or '' }}" placeholder="Name as printed" maxlength="150" required aria-label="Patient name as printed on the report">
+      <button class="btn btn-sm btn-outline-primary" type="submit">Confirm</button></form>{% endif %}</div></div></div>
+  <div class="col-sm-6 col-xl"><div class="card h-100"><div class="card-body"><div class="small text-muted">Report date</div><div class="fw-semibold">{{ date_cell(r) }}</div></div></div></div>
+  <div class="col-sm-6 col-xl"><div class="card h-100"><div class="card-body"><div class="small text-muted">Category</div>
+    <div class="fw-semibold">{{ 'Needs sorting' if r.category == 'Other' else r.category }}{% if r.category_confidence is not none %} <span class="small text-muted fw-normal"><i class="bi bi-cpu"></i> auto-detected</span>{% endif %}</div>
+    {% if s.get('also_contains') %}<div class="small text-muted">Also contains: {{ s.also_contains|join(', ') }} section</div>{% endif %}</div></div></div>
+  <div class="col-sm-6 col-xl"><div class="card h-100"><div class="card-body"><div class="small text-muted">Reading method &amp; confidence</div>
+    <div class="fw-semibold">{{ {'digital_text':'Digital PDF text','ocr':'Tesseract OCR','mixed':'Text layer + OCR','ai':'AI reading'}.get(r.ocr_method, '—') }}</div>
+    {% if r.mean_confidence is not none %}<div class="small {{ 'text-success' if r.mean_confidence >= 80 else ('text-warning' if r.mean_confidence >= 60 else 'text-danger') }}">{{ r.mean_confidence|round|int }}% average word confidence</div>
+    {% elif r.ocr_method == 'digital_text' %}<div class="small text-muted">exact text from the PDF</div>{% endif %}</div></div></div>
+  <div class="col-sm-6 col-xl"><div class="card h-100"><div class="card-body"><div class="small text-muted">Verification</div>
+    <div class="fw-semibold">{% if r.is_verified %}<i class="bi bi-patch-check-fill text-success"></i> Verified by you{% else %}<i class="bi bi-hourglass-split text-warning"></i> Not verified{% endif %}</div></div></div></div>
+</div>
+
+{% if r.ocr_error %}<div class="alert alert-info small"><i class="bi bi-info-circle"></i> {{ r.ocr_error }}</div>{% endif %}
+{% if r.review_notes %}
+<div class="alert alert-warning"><div class="fw-semibold mb-1"><i class="bi bi-exclamation-triangle-fill"></i> Please review</div>
+  <ul class="mb-0 small">{% for n in r.review_notes %}<li>{{ n }}</li>{% endfor %}</ul></div>
+{% elif r.mean_confidence is not none and r.mean_confidence < config.OCR_LOW_CONFIDENCE + 10 or low_words %}
+<div class="alert alert-warning small"><i class="bi bi-exclamation-triangle-fill"></i> Some text was hard to read. Compare against the original and correct mistakes before relying on any value.</div>
+{% endif %}
+
+<div class="row g-4">
+  <div class="col-xl-7 order-xl-2">
+    <div class="card" id="values">
+      <div class="card-header">
+        {% if r.category in ('Blood Test', 'Urine Test') %}{{ r.category }} results{% elif r.category == 'Other' %}Choose the report type{% else %}{{ r.category }} details{% endif %}
+      </div>
+      <div class="card-body">
+      {% if r.category in ('Blood Test', 'Urine Test') %}
+        <p class="small text-muted">Status compares each value with the reference range <b>printed on the same row of the report</b>. When something could not be read, the row says exactly what to check instead of guessing.</p>
+        {% if r.results %}
+        {% set sections = r.results|map(attribute='section')|unique|list %}
+        {% for sec in sections %}
+        {% if sections|length > 1 %}<h3 class="h6 mt-3">{{ sec or r.category }}</h3>{% endif %}
+        <div class="table-responsive"><table class="table table-sm align-middle">
+          <thead><tr><th>Parameter</th><th>Result</th><th>Unit</th><th>Reference range</th><th>Status</th><th></th></tr></thead><tbody>
+          {% for x in r.results if x.section == sec %}
+          <tr class="{{ 'row-low-conf' if x.low_confidence }} {{ 'table-danger-subtle' if x.flag in ('low', 'high', 'abnormal') }}">
+            <td>{{ x.test_name }}{% if x.source == 'ai' %} <span class="badge text-bg-warning">AI</span>{% endif %}</td>
+            <td class="fw-semibold">{{ x.value }}</td><td>{{ x.unit or '—' }}</td><td>{{ x.reference_range or '—' }}</td>
+            <td>{{ status_pill(x) }}{% if x.is_verified %} <i class="bi bi-patch-check-fill text-success" title="Verified by you"></i>{% endif %}</td>
+            <td class="text-end"><button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#edit-{{ x.id }}" aria-label="Edit {{ x.test_name }}"><i class="bi bi-pencil"></i></button></td>
+          </tr>
+          {% if x.review_reason %}<tr class="reason-row {{ 'row-low-conf' if x.low_confidence }}"><td colspan="6" class="small text-warning-emphasis pt-0"><i class="bi bi-info-circle" aria-hidden="true"></i> {{ x.review_reason|capitalize }}</td></tr>{% endif %}
+          <tr class="collapse" id="edit-{{ x.id }}"><td colspan="6" class="bg-light">
+            <form method="post" action="{{ url_for('reports.update_result', report_id=r.id, result_id=x.id) }}" class="row g-2 align-items-end">{{ csrf() }}
+              <div class="col-6 col-md-3"><label class="form-label small">Parameter</label><input class="form-control form-control-sm" name="test_name" value="{{ x.test_name }}" required maxlength="150"></div>
+              <div class="col-6 col-md-2"><label class="form-label small">Result</label><input class="form-control form-control-sm" name="value" value="{{ x.value }}" required maxlength="50"></div>
+              <div class="col-4 col-md-2"><label class="form-label small">Unit</label><input class="form-control form-control-sm" name="unit" value="{{ x.unit or '' }}" maxlength="40"></div>
+              <div class="col-8 col-md-3"><label class="form-label small">Reference range</label><input class="form-control form-control-sm" name="reference_range" value="{{ x.reference_range or '' }}" maxlength="80" placeholder="e.g. 13.0 - 17.0 or Nil"></div>
+              <div class="col-12 col-md-2"><div class="form-check"><input class="form-check-input" type="checkbox" name="is_verified" value="1" id="vv-{{ x.id }}" {% if x.is_verified %}checked{% endif %}><label class="form-check-label small" for="vv-{{ x.id }}">Verified</label></div></div>
+              <div class="col-12 d-flex gap-2"><button class="btn btn-sm btn-primary" type="submit">Save</button>
+                <button class="btn btn-sm btn-outline-danger" type="submit" name="_action" value="delete" formnovalidate>Remove</button></div>
+            </form></td></tr>
+          {% endfor %}
+          </tbody></table></div>
+        {% endfor %}
+        {% else %}{{ empty('bi-table', 'No test values could be read. You can add them manually below, or rescan a clearer copy.') }}{% endif %}
+        <details class="mt-2"><summary class="fw-semibold small" style="cursor:pointer"><i class="bi bi-plus-circle"></i> Add a value manually</summary>
+          <form method="post" action="{{ url_for('reports.add_result', report_id=r.id) }}" class="row g-2 mt-1">{{ csrf() }}
+            <div class="col-6 col-md-4"><input class="form-control form-control-sm" name="test_name" placeholder="Parameter" required maxlength="150" aria-label="Parameter"></div>
+            <div class="col-6 col-md-2"><input class="form-control form-control-sm" name="value" placeholder="Result" required maxlength="50" aria-label="Result"></div>
+            <div class="col-4 col-md-2"><input class="form-control form-control-sm" name="unit" placeholder="Unit" maxlength="40" aria-label="Unit"></div>
+            <div class="col-8 col-md-4"><input class="form-control form-control-sm" name="reference_range" placeholder="Reference e.g. 70 - 100" maxlength="80" aria-label="Reference range"></div>
+            <div class="col-12"><div class="form-check"><input class="form-check-input" type="checkbox" name="is_verified" value="1" id="vnew" checked><label class="form-check-label small" for="vnew">I have verified this value against the report</label></div></div>
+            <div class="col-12"><button class="btn btn-sm btn-primary" type="submit">Add value</button></div>
+          </form></details>
+
+      {% elif r.category == 'Prescription' %}
+        {{ field_list(f, [('doctor','Doctor'), ('date','Prescription date'), ('diagnosis','Diagnosis / complaints'), ('instructions','Instructions'), ('follow_up','Follow-up')], ai_fields) }}
+        <h3 class="h6 mt-3">Medicines</h3>
+        {% if s.get('medicines') %}{{ medicines_table(s.medicines) }}
+        {% else %}{{ empty('bi-capsule', 'No medicine lines could be read. Check the original, correct the text on the left and rebuild, or rescan with AI.') }}{% endif %}
+        {% if s.get('ai_medicines') %}<h3 class="h6 mt-3"><i class="bi bi-stars"></i> AI reading of the same medicines (for comparison)</h3>
+          <p class="small text-muted">Some lines above could not be read confidently. This is how the AI read them – compare both with the original before relying on either.</p>
+          {{ medicines_table(s.ai_medicines) }}{% endif %}
+
+      {% elif r.category in ('Imaging', 'Radiology') %}
+        {{ field_list(f, [('imaging_type', 'Imaging type' if r.category == 'Imaging' else 'Examination type'), ('examination','Examination'), ('body_part','Body part examined'),
+                          ('clinical_history','Clinical history'), ('technique','Technique'), ('findings','Findings'), ('impression','Impression'),
+                          ('observations','Observations / recommendations'), ('referring_doctor','Referred by')], ai_fields) }}
+        {% if not f %}{{ empty('bi-file-text', 'No labelled sections (findings, impression) were found. Check the extracted text on the left.') }}{% endif %}
+        <p class="small text-muted mt-3 mb-0"><i class="bi bi-info-circle"></i> HealthBridge reads the written report. It does not analyse the scan image itself – only a radiologist can interpret images.</p>
+
+      {% elif r.category == 'Discharge Summary' %}
+        {{ field_list(f, [('hospital_name','Hospital'), ('department','Department'), ('consultant','Consultant'), ('uhid','UHID'), ('ip_number','IP number'),
+                          ('admission_date','Admission date'), ('discharge_date','Discharge date'), ('diagnosis','Diagnosis'), ('final_diagnosis','Final diagnosis'),
+                          ('history_reason','Symptoms & clinical history'), ('examination_findings','Examination findings'), ('investigations','Investigations'),
+                          ('procedures','Procedures performed'), ('treatment_given','Treatment provided'), ('condition_at_discharge','Condition at discharge'),
+                          ('discharge_advice',"Doctor's recommendations"), ('follow_up','Follow-up instructions')], ai_fields) }}
+        <h3 class="h6 mt-3">Medicines prescribed at discharge</h3>
+        {% if s.get('medicines') %}{{ medicines_table(s.medicines) }}{% else %}<p class="small text-muted">No discharge medicines were listed or could be read.</p>{% endif %}
+
+      {% else %}
+        <p>HealthBridge confirmed this is a medical document but could not tell which type it is. Choose the category below and the details will be read for that type.</p>
+      {% endif %}
+      <hr>
+      <form method="post" action="{{ url_for('reports.update_meta', report_id=r.id) }}" class="d-flex gap-2 align-items-end">{{ csrf() }}
+        <div class="flex-grow-1"><label class="form-label small" for="cat">Category {% if r.category != 'Other' %}(change if it is wrong){% endif %}</label><select class="form-select form-select-sm" id="cat" name="category">{% for c in categories %}<option value="{{ c }}" {% if c == r.category %}selected{% endif %}>{{ 'Needs sorting' if c == 'Other' else c }}</option>{% endfor %}</select></div>
+        <button class="btn btn-sm btn-outline-primary" type="submit">Update</button></form>
+    </div></div>
+  </div>
+
+  <div class="col-xl-5 order-xl-1">
+    <div class="card h-100"><div class="card-header d-flex justify-content-between align-items-center"><span>Extracted text</span><span class="small text-muted fw-normal">editable – fix reading mistakes here</span></div>
+      <div class="card-body">
+        <form method="post" action="{{ url_for('reports.save_text', report_id=r.id) }}">{{ csrf() }}
+          <textarea class="form-control ocr-text" name="text" rows="18" aria-label="Extracted text">{{ r.display_text }}</textarea>
+          {% if r.corrected_text is not none %}<div class="small text-muted mt-1"><i class="bi bi-pencil"></i> Showing your corrected version.</div>{% endif %}
+          <div class="form-check mt-3"><input class="form-check-input" type="checkbox" name="verified" id="verified" value="1" {% if r.is_verified %}checked{% endif %}><label class="form-check-label" for="verified">I have checked this text against the original report</label></div>
+          <div class="form-check mt-1"><input class="form-check-input" type="checkbox" name="reparse" id="reparse" value="1"><label class="form-check-label" for="reparse">Rebuild the details from this text <span class="text-muted">(replaces the extracted details)</span></label></div>
+          <button class="btn btn-primary mt-3" type="submit"><i class="bi bi-check2"></i> Save corrections</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="mt-4">{{ disclaimer("Automatic reading can contain errors and HealthBridge does not interpret results medically. Always discuss your reports with a qualified doctor.") }}</div>
+{% endblock %}

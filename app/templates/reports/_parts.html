@@ -1,0 +1,63 @@
+{# Shared pieces for the report list and detail pages #}
+{% macro patient_cell(r) %}
+{%- if r.patient_name and not r.name_needs_review -%}{{ r.patient_name|truncate(40) }}
+{%- elif r.patient_name -%}{{ r.patient_name|truncate(40) }} <span class="badge text-bg-warning" title="Read by AI or uncertain – please confirm">Verify</span>
+{%- else -%}<span class="badge text-bg-warning" title="No patient name could be read confidently from the document">Needs verification</span>{%- endif -%}
+{% endmacro %}
+
+{% macro date_cell(r) %}
+{%- if r.report_date -%}{{ r.report_date|d }}
+{%- elif r.report_date_text -%}{{ r.report_date_text }} <span class="badge text-bg-warning" title="Printed date could not be interpreted">Verify</span>
+{%- else -%}<span class="text-muted" title="No report date was found on the document">Not found</span>{%- endif -%}
+{% endmacro %}
+
+{% macro status_pill(x) %}
+{%- if x.flag == 'high' -%}<span class="badge risk-High" title="Above the reference range printed on the report">HIGH</span>
+{%- elif x.flag == 'low' -%}<span class="badge risk-Moderate" title="Below the reference range printed on the report">LOW</span>
+{%- elif x.flag == 'normal' -%}<span class="badge risk-Low" title="Within the reference range printed on the report">IN RANGE</span>
+{%- elif x.flag == 'abnormal' -%}<span class="badge risk-High" title="Differs from the expected finding printed on the report">ABNORMAL</span>
+{%- else -%}<span class="badge text-bg-warning" title="{{ x.review_reason or 'Needs review' }}">NEEDS REVIEW</span>{%- endif -%}
+{% endmacro %}
+
+{% macro report_summary(r) %}
+{%- set s = r.structured_data or {} -%}
+{%- set f = s.get('fields', {}) -%}
+{%- if r.category in ('Blood Test', 'Urine Test') -%}
+  {%- set n = r.results|length -%}{%- set ab = r.results|selectattr('flag', 'in', ['low', 'high', 'abnormal'])|list|length -%}
+  {%- set rv = r.results|rejectattr('flag')|list|length -%}
+  {{ n }} parameter{{ '' if n == 1 else 's' }}{% if ab %} · <span class="text-danger fw-semibold">{{ ab }} abnormal</span>{% endif %}{% if rv %} · <span class="text-warning-emphasis">{{ rv }} to review</span>{% endif %}
+  {%- if s.get('also_contains') %} · also contains {{ s.also_contains|join(', ') }}{% endif -%}
+{%- elif r.category == 'Prescription' -%}
+  {%- set meds = s.get('medicines', []) -%}{{ meds|length }} medicine{{ '' if meds|length == 1 else 's' }}{% if f.get('doctor') %} · {{ f.doctor|truncate(30) }}{% endif %}
+  {%- if meds|selectattr('needs_verification')|list %} · <span class="text-warning-emphasis">verify handwriting</span>{% endif -%}
+{%- elif r.category in ('Imaging', 'Radiology') -%}
+  {{ f.get('imaging_type') or '' }}{% if f.get('body_part') %} · {{ f.body_part }}{% endif %}{% if f.get('impression') %}<div class="text-muted">{{ f.impression|truncate(90) }}</div>{% endif %}
+{%- elif r.category == 'Discharge Summary' -%}
+  {{ (f.get('diagnosis') or f.get('final_diagnosis') or 'Discharge summary')|truncate(70) }}{% if f.get('hospital_name') %}<div class="text-muted">{{ f.hospital_name|truncate(50) }}</div>{% endif %}
+{%- else -%}<span class="text-muted">Choose the category to extract details</span>{%- endif -%}
+{% endmacro %}
+
+{% macro field_list(fields, labels, ai_fields=[]) %}
+<dl class="row mb-0 small">
+{% for key, label in labels %}{% if fields.get(key) %}
+  <dt class="col-sm-4 text-muted fw-normal">{{ label }}</dt>
+  <dd class="col-sm-8" style="white-space:pre-wrap">{{ fields[key] }}{% if key in ai_fields %} <span class="badge text-bg-warning" title="Read by AI – verify against the original">AI · verify</span>{% endif %}</dd>
+{% endif %}{% endfor %}
+</dl>
+{% endmacro %}
+
+{% macro medicines_table(meds) %}
+{% if meds %}
+<div class="table-responsive"><table class="table table-sm align-middle">
+  <thead><tr><th>Medicine</th><th>Strength</th><th>Dosage</th><th>Frequency</th><th>Duration</th><th>Route</th><th>Instructions</th></tr></thead><tbody>
+  {% for m in meds %}<tr class="{{ 'row-low-conf' if m.needs_verification }}">
+    <td><b>{% if m.form %}{{ m.form }} {% endif %}{{ m.name }}</b>
+      {% if m.needs_verification %}<div><span class="badge text-bg-warning">{{ 'AI-read · verify' if m.source == 'ai' else 'Unclear · verify manually' }}</span></div>{% endif %}
+      {% if m.unread %}<div class="small text-warning-emphasis">Could not read: “{{ m.unread }}”</div>{% endif %}
+      {% if m.line %}<div class="small text-muted">“{{ m.line }}”</div>{% endif %}</td>
+    {% for k in ('strength', 'dosage', 'frequency', 'duration', 'route', 'instructions') %}<td>{{ m.get(k) or '—' }}</td>{% endfor %}
+  </tr>{% endfor %}
+</tbody></table></div>
+<p class="small text-muted mb-0">“—” means the item was not written on the document or could not be read. Nothing is filled in automatically.</p>
+{% endif %}
+{% endmacro %}

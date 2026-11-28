@@ -1,0 +1,29 @@
+{% extends "legal/_doc.html" %}
+{% block title %}Security{% endblock %}
+{% block toc %}<a href="#accounts">Accounts</a><a href="#data">Your data</a><a href="#app">The application</a><a href="#ops">Operations</a><a href="#report">Report a vulnerability</a>{% endblock %}
+{% block doc %}
+<h1>Security</h1>
+<p class="updated">Last updated {{ legal_updated }}</p>
+<h2 id="accounts">Accounts</h2>
+<ul><li>Passwords need at least 8 characters with upper and lower case letters, a number and a symbol, and are stored only as salted scrypt hashes.</li>
+<li>Sign-in attempts are rate limited, error messages do not reveal whether an email is registered, and response times are equalised.</li>
+<li>Session cookies are Secure, HttpOnly and SameSite, and sessions expire after 12 hours.</li>
+<li>Every form and background request is protected against cross-site request forgery.</li></ul>
+<h2 id="data">Your data</h2>
+<ul><li>All traffic uses HTTPS with HSTS.</li>
+<li>Records live in a managed PostgreSQL database with Row Level Security enabled on every table and no access for Supabase's public API roles.</li>
+<li>Uploaded files are stored in a private bucket under random names, are only ever read by the server, and are streamed to you after an ownership check with caching disabled.</li>
+<li>Files are checked by size, extension and real file signature, and must open correctly before anything is stored. Non-medical files are rejected and never stored.</li>
+<li>Every record is checked against your account; requests for someone else's record return “not found”.</li></ul>
+<h2 id="app">The application</h2>
+<ul><li>A strict Content Security Policy allows scripts only from HealthBridge itself, with no inline scripts.</li>
+<li>All third-party code is self-hosted and pinned to known versions.</li>
+<li>Database access goes through parameterised queries.</li>
+<li>Role checks are enforced on the server for patients, doctors, hospitals and administrators.</li></ul>
+<h2 id="ops">Operations</h2>
+<ul><li>Secrets come only from environment variables and are never in the code.</li>
+<li>Security-relevant actions are written to an audit log that never contains medical content.</li>
+<li>Rate limits protect registration, uploads, symptom checks, chat and SOS.</li></ul>
+<h2 id="report">Report a vulnerability</h2>
+<p>If you believe you have found a security issue, email <a href="mailto:{{ contact_email }}">{{ contact_email }}</a> with the steps to reproduce it. Please do not access other people's data, run denial-of-service tests or publish the issue before we have fixed it. We acknowledge reports within three working days. Our machine-readable contact is at <a href="{{ url_for('main.security_txt') }}">/.well-known/security.txt</a>.</p>
+{% endblock %}

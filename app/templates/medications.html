@@ -1,0 +1,63 @@
+{% extends "layout.html" %}
+{% from "partials/macros.html" import csrf, status_badge, post_button, empty %}
+{% block title %}Medicines{% endblock %}
+{% macro med_form(id, action) %}
+<form method="post" action="{{ action }}" id="{{ id }}" class="row g-3">{{ csrf() }}
+  <div class="col-md-6"><label class="form-label">Medication name *</label><input class="form-control" name="name" required maxlength="150"></div>
+  <div class="col-md-6"><label class="form-label">Dosage * <span class="text-muted fw-normal">(as prescribed to you)</span></label><input class="form-control" name="dosage" required maxlength="100" placeholder="e.g. 1 tablet / 5 ml"></div>
+  <div class="col-md-6"><label class="form-label">Frequency *</label><select class="form-select" name="frequency" required>{% for f in frequencies %}<option>{{ f }}</option>{% endfor %}</select></div>
+  <div class="col-md-6"><label class="form-label">Reminder time *</label><input class="form-control" type="time" name="reminder_time" required></div>
+  <div class="col-md-6"><label class="form-label">Start date *</label><input class="form-control" type="date" name="start_date" value="{{ today.isoformat() }}" required></div>
+  <div class="col-md-6"><label class="form-label">End date</label><input class="form-control" type="date" name="end_date"></div>
+  <div class="col-12"><label class="form-label">Additional notes</label><textarea class="form-control" name="notes" rows="2" maxlength="500"></textarea></div>
+  <div class="col-12"><div class="small text-muted"><i class="bi bi-info-circle"></i> HealthBridge never suggests medicines or doses. Enter only what your doctor or pharmacist told you.</div></div>
+  <div class="col-12"><button class="btn btn-primary" type="submit">Save medication</button></div>
+</form>
+{% endmacro %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+  <div><h1 class="page-title">Medicines</h1><p class="page-sub">Keep your schedule and log each dose.</p></div>
+  <div class="d-flex gap-2"><button class="btn btn-outline-secondary" id="enableBrowserNotifications" type="button"><i class="bi bi-bell"></i> Enable browser alerts</button>
+    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addModal"><i class="bi bi-plus-lg"></i> Add medication</button></div>
+</div>
+<div class="alert alert-info small"><i class="bi bi-info-circle"></i> Reminders appear in HealthBridge (and as browser alerts if enabled) while the site is open.
+  {% if mail_configured %}Email reminders can be turned on in <a href="{{ url_for('settings.index') }}#notifications">Settings</a>.{% else %}Email reminders are coming soon.{% endif %}</div>
+
+<div class="card mb-4"><div class="card-header">Active medications ({{ active|length }})</div><div class="card-body">
+  {% for m in active %}
+  <div class="border rounded-3 p-3 mb-3"><div class="d-flex flex-wrap justify-content-between gap-2">
+    <div><div class="fw-bold">{{ m.name }} <span class="text-muted fw-normal">· {{ m.dosage }}</span></div>
+      <div class="small text-muted"><i class="bi bi-clock"></i> {{ m.reminder_time|t }} · {{ m.frequency }} · {{ m.start_date|d }}{% if m.end_date %} → {{ m.end_date|d }}{% else %} → ongoing{% endif %}</div>
+      {% if m.start_date > today %}<span class="badge status-pending">Starts {{ m.start_date|d }}</span>{% endif %}
+      {% if m.notes %}<div class="small mt-1">{{ m.notes }}</div>{% endif %}
+      {% for l in today_logs.get(m.id, []) %}<span class="badge status-{{ l.status }} me-1 mt-1">Today: {{ l.status }}</span>{% endfor %}</div>
+    <div class="d-flex gap-1 align-items-start flex-wrap">
+      {% if m.start_date <= today %}{{ post_button(url_for('medications.log', med_id=m.id), 'Taken', 'btn btn-sm btn-success', icon='bi-check2', fields={'status':'taken'}) }}
+      {{ post_button(url_for('medications.log', med_id=m.id), 'Missed', 'btn btn-sm btn-outline-warning', icon='bi-x', fields={'status':'missed'}) }}{% endif %}
+      <button class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#editModal" data-fill="#editForm" data-action="{{ url_for('medications.edit', med_id=m.id) }}"
+        data-values='{{ {"name": m.name, "dosage": m.dosage, "frequency": m.frequency, "reminder_time": m.reminder_time.strftime("%H:%M"), "start_date": m.start_date.isoformat(), "end_date": m.end_date.isoformat() if m.end_date else "", "notes": m.notes or ""}|tojson|forceescape }}'><i class="bi bi-pencil"></i></button>
+      {{ post_button(url_for('medications.delete', med_id=m.id), '', 'btn btn-sm btn-outline-danger', confirm='Delete this medication and its history?', icon='bi-trash') }}
+    </div></div></div>
+  {% else %}{{ empty('bi-capsule', 'No active medications. Add one to start getting reminders.') }}{% endfor %}
+</div></div>
+
+<div class="card mb-4"><div class="card-header">Completed schedules ({{ completed|length }})</div><div class="card-body">
+  {% for m in completed %}<div class="d-flex justify-content-between border-bottom py-2"><div><b>{{ m.name }}</b> <span class="text-muted">· {{ m.dosage }} · {{ m.frequency }}</span><div class="small text-muted">{{ m.start_date|d }} → {{ m.end_date|d }}</div></div>
+    {{ post_button(url_for('medications.delete', med_id=m.id), '', 'btn btn-sm btn-outline-danger', confirm='Delete this medication and its history?', icon='bi-trash') }}</div>
+  {% else %}{{ empty('bi-check2-all', 'No completed schedules.') }}{% endfor %}
+</div></div>
+
+<div class="card" id="history"><div class="card-header">Medication history</div><div class="card-body">
+  {% if history %}<div class="table-responsive"><table class="table table-stack mb-0"><thead><tr><th>When</th><th>Medication</th><th>Dosage</th><th>Status</th><th></th></tr></thead><tbody>
+    {% for h in history %}<tr><td data-label="When" class="text-nowrap">{{ h.recorded_at|dt }}</td><td data-label="Medication">{{ h.medication.name }}</td><td data-label="Dosage">{{ h.medication.dosage }}</td><td data-label="Status">{{ status_badge(h.status) }}</td>
+      <td class="text-end">{{ post_button(url_for('medications.delete_activity', activity_id=h.id), '', 'btn btn-sm btn-outline-secondary', confirm='Remove this entry?', icon='bi-x') }}</td></tr>{% endfor %}
+  </tbody></table></div>{% else %}{{ empty('bi-journal-text', 'No doses logged yet.') }}{% endif %}
+</div></div>
+
+<div class="modal fade" id="addModal" tabindex="-1" aria-labelledby="addTitle" aria-hidden="true"><div class="modal-dialog modal-lg modal-dialog-scrollable"><div class="modal-content">
+  <div class="modal-header"><h2 class="modal-title h5" id="addTitle">Add medication</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+  <div class="modal-body">{{ med_form('addForm', url_for('medications.add')) }}</div></div></div></div>
+<div class="modal fade" id="editModal" tabindex="-1" aria-labelledby="editTitle" aria-hidden="true"><div class="modal-dialog modal-lg modal-dialog-scrollable"><div class="modal-content">
+  <div class="modal-header"><h2 class="modal-title h5" id="editTitle">Edit medication</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+  <div class="modal-body">{{ med_form('editForm', '') }}</div></div></div></div>
+{% endblock %}

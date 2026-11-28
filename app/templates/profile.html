@@ -1,0 +1,61 @@
+{% extends "layout.html" %}
+{% from "partials/macros.html" import csrf, field, textarea %}
+{% block title %}Profile{% endblock %}
+{% set mb = user.medical_background %}{% set ec = user.emergency_contact %}
+{% macro v(name, current) %}{{ form.get(name, '') if form else (current if current is not none else '') }}{% endmacro %}
+{% block content %}
+<h1 class="page-title">Profile</h1><p class="page-sub">Keep your personal and medical details up to date.</p>
+<div class="row g-4">
+  <div class="col-lg-4">
+    <div class="card"><div class="card-body text-center">
+      <span class="avatar avatar-lg mb-3">{{ user.full_name[:1]|upper }}</span>
+      <h2 class="h5 mb-0">{{ user.full_name }}</h2><div class="text-muted">{{ user.email }}</div>
+      <span class="badge badge-soft text-capitalize mt-2">{{ user.role }}</span>
+      <hr>
+      <dl class="row text-start small mb-0">
+        <dt class="col-5 text-muted fw-normal">Age</dt><dd class="col-7">{{ user.age if user.age is not none else '—' }}{% if user.age is not none %} years{% endif %}</dd>
+        <dt class="col-5 text-muted fw-normal">Phone</dt><dd class="col-7">{{ user.phone }}</dd>
+        <dt class="col-5 text-muted fw-normal">Blood group</dt><dd class="col-7">{{ mb.blood_group or '—' }}</dd>
+        <dt class="col-5 text-muted fw-normal">Emergency contact</dt><dd class="col-7">{{ ec.name or '—' }}{% if ec.phone %}<br>{{ ec.phone }}{% endif %}</dd>
+        <dt class="col-5 text-muted fw-normal">Member since</dt><dd class="col-7">{{ user.created_at|dt('%d %b %Y') }}</dd>
+      </dl>
+      <hr><div class="d-flex justify-content-between small"><span>Profile completion</span><b>{{ completion }}%</b></div>
+      <div class="progress mt-1"><div class="progress-bar" style="width:{{ completion }}%"></div></div>
+    </div></div>
+  </div>
+  <div class="col-lg-8">
+    <form method="post" novalidate data-loading="Saving…">{{ csrf() }}
+      <div class="card mb-4"><div class="card-header"><i class="bi bi-person me-2"></i>Personal information</div><div class="card-body">
+        <div class="row">
+          <div class="col-md-6">{{ field('full_name', 'Full Name', v('full_name', user.full_name), error=errors.full_name, required=True) }}</div>
+          <div class="col-md-6"><div class="mb-3"><label class="form-label" for="f-email">Email</label><input class="form-control" id="f-email" value="{{ user.email }}" disabled><div class="form-text">Email is your login and cannot be changed here.</div></div></div>
+          <div class="col-md-4">{{ field('phone', 'Phone Number', v('phone', user.phone), type='tel', error=errors.phone, required=True) }}</div>
+          <div class="col-md-4">{{ field('date_of_birth', 'Date of Birth', v('date_of_birth', user.date_of_birth.isoformat() if user.date_of_birth else ''), type='date', error=errors.date_of_birth, required=True, attrs='max="' ~ today.isoformat() ~ '"') }}</div>
+          <div class="col-md-4"><div class="mb-3"><label class="form-label" for="f-gender">Gender <span class="text-muted fw-normal">(optional)</span></label>
+            <select class="form-select" id="f-gender" name="gender">{% for g in genders %}<option value="{{ g }}" {% if v('gender', user.profile.gender)|trim == g %}selected{% endif %}>{{ g or 'Not specified' }}</option>{% endfor %}</select></div></div>
+          <div class="col-12">{{ field('address', 'Address', v('address', user.profile.address), attrs='maxlength="400"') }}</div>
+        </div>
+      </div></div>
+      <div class="card mb-4" id="medical"><div class="card-header"><i class="bi bi-heart-pulse me-2" aria-hidden="true"></i>Medical information</div><div class="card-body">
+        <div class="row">
+          <div class="col-md-4"><div class="mb-3"><label class="form-label" for="f-blood">Blood Group</label>
+            <select class="form-select{% if errors.blood_group %} is-invalid{% endif %}" id="f-blood" name="blood_group"><option value="">Unknown</option>{% for b in blood_groups %}<option {% if v('blood_group', mb.blood_group)|trim == b %}selected{% endif %}>{{ b }}</option>{% endfor %}</select></div></div>
+          <div class="col-md-8">{{ textarea('conditions', 'Existing Medical Conditions', v('conditions', mb.conditions), rows=2, placeholder='e.g. Type 2 diabetes, asthma') }}</div>
+          <div class="col-md-6">{{ textarea('allergies', 'Known Allergies', v('allergies', mb.allergies), rows=2, placeholder='e.g. Penicillin, peanuts') }}</div>
+          <div class="col-md-6">{{ textarea('current_medications', 'Current Medications', v('current_medications', mb.current_medications), rows=2, placeholder='Medicines you take regularly') }}</div>
+          <div class="col-12">{{ textarea('medical_history', 'Previous Medical History', v('medical_history', mb.medical_history), rows=3, placeholder='Past illnesses, surgeries, hospital stays', maxlength=4000) }}</div>
+        </div>
+      </div></div>
+      <div class="card mb-4" id="emergency-contact"><div class="card-header"><i class="bi bi-telephone-plus me-2" aria-hidden="true"></i>Emergency contact</div><div class="card-body">
+        <div class="row">
+          <div class="col-md-5">{{ field('ec_name', 'Emergency Contact Name', v('ec_name', ec.name)) }}</div>
+          <div class="col-md-4">{{ field('ec_phone', 'Emergency Contact Number', v('ec_phone', ec.phone), type='tel', error=errors.ec_phone) }}</div>
+          <div class="col-md-3">{{ field('ec_relationship', 'Relationship', v('ec_relationship', ec.relationship), placeholder='e.g. Spouse') }}</div>
+        </div>
+        <p class="small text-muted mb-0"><i class="bi bi-shield-check"></i> Shown with your emergency SOS requests. You control medical-detail sharing in <a href="{{ url_for('settings.index') }}#privacy">Privacy settings</a>.</p>
+      </div></div>
+      <button class="btn btn-primary px-4" type="submit"><i class="bi bi-check2"></i> Save changes</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

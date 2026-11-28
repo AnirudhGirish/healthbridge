@@ -1,0 +1,78 @@
+{% extends "legal/_doc.html" %}
+{% block title %}Privacy Policy{% endblock %}
+{% block description %}What HealthBridge collects, why, who receives it, and your rights.{% endblock %}
+{% block toc %}<a href="#summary">Summary</a><a href="#collect">What we collect</a><a href="#why">Why we use it</a><a href="#consent">Consent</a><a href="#sharing">Who sees it</a><a href="#processors">Service providers</a><a href="#ai">AI processing</a><a href="#storage">Storage and security</a><a href="#retention">How long we keep it</a><a href="#rights">Your rights</a><a href="#children">Children</a><a href="#changes">Changes</a><a href="#contact">Contact and grievances</a>{% endblock %}
+{% block doc %}
+<h1>Privacy Policy</h1>
+<p class="updated">Last updated {{ legal_updated }}</p>
+
+<h2 id="summary">Summary</h2>
+<ul><li>We collect what you give us to run your health record: account details, medical background, reports, symptom checks, medicines, measurements, appointments and emergency requests.</li>
+<li>Your health information is visible only to you, except what you choose to share with a doctor you book or with hospitals when you send an SOS.</li>
+<li>We do not sell data, show ads or use tracking cookies.</li>
+<li>Some features send limited information to service providers, listed below with exactly what each one receives.</li>
+<li>You can download everything or delete your account at any time.</li></ul>
+
+<h2 id="collect">1. What we collect</h2>
+<table><thead><tr><th>Category</th><th>Examples</th><th>Source</th></tr></thead><tbody>
+<tr><td>Account</td><td>Name, email, phone number, date of birth, password (stored only as a scrypt hash)</td><td>You, at registration</td></tr>
+<tr><td>Profile and medical background</td><td>Gender, address, blood group, conditions, allergies, current medicines, medical history, emergency contact</td><td>You</td></tr>
+<tr><td>Medical documents</td><td>Uploaded reports and prescriptions, the text read from them, values, medicines and findings, your corrections</td><td>You, and automated reading</td></tr>
+<tr><td>Symptom checks</td><td>Your description, answers, the result and any reference information shown</td><td>You, and automated analysis</td></tr>
+<tr><td>Tracking</td><td>Medicines and taken/missed logs, blood pressure, glucose, weight, heart rate</td><td>You</td></tr>
+<tr><td>Appointments</td><td>Doctor, time, reason, status</td><td>You and the doctor</td></tr>
+<tr><td>Emergency requests</td><td>Location (GPS or typed), message, and a snapshot of the details you allowed to be shared</td><td>You and your device</td></tr>
+<tr><td>Security records</td><td>Sign-in times, IP address and an audit log of actions such as “report uploaded” – never the medical content</td><td>Automatically</td></tr></tbody></table>
+
+<h2 id="why">2. Why we use it</h2>
+<p>Only to provide HealthBridge to you: to store and display your records, read your documents, check symptoms, send reminders, handle appointments and emergency requests, keep your account secure and meet legal obligations. We do not use your health data for advertising, profiling or training AI models.</p>
+
+<h2 id="consent">3. Consent</h2>
+<p>We process your personal and health information on the basis of the consent you give when you create your account, in line with India's Digital Personal Data Protection Act, 2023. You can withdraw consent at any time by deleting your account; this stops all processing and permanently deletes your records. Location is only read when you send an SOS, and your browser asks you first. The microphone is only used for voice SOS after you turn it on.</p>
+
+<h2 id="sharing">4. Who can see your information</h2>
+<ul><li><b>You.</b> All of it.</li>
+<li><b>Doctors you book</b> see your name, the reason you gave and, if you allow it in Settings, your phone number. They do not see your reports or history.</li>
+<li><b>Hospitals registered on HealthBridge</b> see that an SOS is waiting without your health details. After a hospital accepts it, that hospital sees your location, message and the emergency details you allowed to be shared (Settings, Privacy).</li>
+<li><b>HealthBridge administrators</b> can see account lists, appointments and emergency requests to run the service and respond to emergencies. Every view of emergency data is logged.</li>
+<li><b>Authorities</b>, only where the law requires it.</li></ul>
+
+<h2 id="processors">5. Service providers</h2>
+<table><thead><tr><th>Provider</th><th>Purpose</th><th>What it receives</th></tr></thead><tbody>
+<tr><td>Supabase</td><td>Database and private file storage</td><td>All stored records and uploaded files, encrypted in transit and at rest. Hosted in the AWS Mumbai (ap-south-1) region.</td></tr>
+<tr><td>Our hosting provider (Railway or Vercel)</td><td>Runs the application</td><td>Requests as they pass through the application. Nothing is stored there.</td></tr>
+<tr><td>Google (Gemini API)</td><td>AI features</td><td>See section 6.</td></tr>
+<tr><td>U.S. National Library of Medicine (MedlinePlus)</td><td>Reference links for symptoms</td><td>Short medical terms such as “fever”. Never your description, name or any identifier.</td></tr>
+<tr><td>Your browser's speech service</td><td>Voice SOS</td><td>In Chrome and Edge, audio heard while voice SOS is on is processed by the browser maker's speech service (Google or Microsoft). HealthBridge itself never receives or stores audio.</td></tr>
+{% if mail_configured %}<tr><td>Our email provider</td><td>Password resets and reminders</td><td>Your email address and the message.</td></tr>{% endif %}
+</tbody></table>
+
+<h2 id="ai">6. AI processing</h2>
+<p>When AI is available, HealthBridge sends the following to Google's Gemini API:</p>
+<ul><li><b>Symptom checks:</b> the symptoms you describe and your chat messages. Your name and account details are not included.</li>
+<li><b>Reference summaries:</b> short medical terms only.</li>
+<li><b>Documents:</b> the uploaded file is sent when you tick “Use AI to read this document”, when our own text reading is not confident enough to give a reliable result, or when the server cannot read scanned images itself. The upload form says when this applies.</li></ul>
+<p>Google processes this data under its Gemini API terms. HealthBridge's own safety rules run first, AI can never lower an emergency warning, and every AI-read value is marked for you to check.</p>
+
+<h2 id="storage">7. Storage and security</h2>
+<p>Passwords are hashed with scrypt. Connections use HTTPS. Uploaded files sit in a private storage bucket under random names and can only be opened through your signed-in account; there are no public links. Database tables cannot be reached through Supabase's public API. Every record is checked against your account before it is shown. See <a href="{{ url_for('main.security') }}">Security</a> for details.</p>
+
+<h2 id="retention">8. How long we keep it</h2>
+<p>We keep your records until you delete them or delete your account. Deleting your account permanently removes your profile, records and uploaded files within the same request. Security audit entries remain without any link to your identity, so that misuse can still be investigated. Cached reference information contains no personal data.</p>
+
+<h2 id="rights">9. Your rights</h2>
+<ul><li><b>Access and portability:</b> Settings, “Download my data” gives you everything as a JSON file.</li>
+<li><b>Correction:</b> edit your profile, corrected report text and values at any time.</li>
+<li><b>Erasure:</b> delete individual records, or your whole account in Settings.</li>
+<li><b>Withdraw consent:</b> delete your account; processing stops immediately.</li>
+<li><b>Grievances:</b> contact us (below). We respond within 30 days.</li></ul>
+
+<h2 id="children">10. Children</h2>
+<p>Accounts are for adults (18+). We do not knowingly create accounts for children. A parent or guardian may keep a child's records in their own account.</p>
+
+<h2 id="changes">11. Changes</h2>
+<p>We will update the date above and notify you in the app before material changes take effect.</p>
+
+<h2 id="contact">12. Contact and grievances</h2>
+<p>Privacy questions, requests and complaints: <a href="mailto:{{ contact_email }}">{{ contact_email }}</a>. You may also complain to the Data Protection Board of India.</p>
+{% endblock %}

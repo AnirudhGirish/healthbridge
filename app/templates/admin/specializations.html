@@ -1,0 +1,20 @@
+{% extends "layout.html" %}
+{% from "partials/macros.html" import csrf, post_button, empty %}
+{% block title %}Specializations{% endblock %}
+{% block content %}
+<h1 class="page-title">Specializations</h1><p class="page-sub">Categories used in the doctor directory.</p>
+<div class="row g-4">
+  <div class="col-lg-4"><div class="card"><div class="card-header">Add specialization</div><div class="card-body"><form method="post">{{ csrf() }}
+    <div class="mb-3"><label class="form-label" for="n">Name</label><input class="form-control" id="n" name="name" required maxlength="100"></div>
+    <div class="mb-3"><label class="form-label" for="d">Description</label><input class="form-control" id="d" name="description" maxlength="300"></div>
+    <button class="btn btn-primary" type="submit">Add</button></form></div></div></div>
+  <div class="col-lg-8"><div class="card"><div class="card-body">{% for s in items %}
+    <form method="post" class="row g-2 align-items-center border-bottom py-2">{{ csrf() }}<input type="hidden" name="id" value="{{ s.id }}">
+      <div class="col-md-4"><input class="form-control form-control-sm" name="name" value="{{ s.name }}" required maxlength="100" aria-label="Name"></div>
+      <div class="col-md-4"><input class="form-control form-control-sm" name="description" value="{{ s.description or '' }}" maxlength="300" aria-label="Description"></div>
+      <div class="col-md-1 small text-muted text-center">{{ s.doctors|length }}</div>
+      <div class="col-md-3 text-end text-nowrap"><button class="btn btn-sm btn-outline-primary" type="submit">Save</button>
+        <button class="btn btn-sm btn-outline-danger" type="submit" name="_action" value="delete" data-confirm-click="Delete this specialization?"><i class="bi bi-trash"></i></button></div></form>
+    {% else %}{{ empty('bi-tags', 'No specializations yet.') }}{% endfor %}</div></div></div>
+</div>
+{% endblock %}

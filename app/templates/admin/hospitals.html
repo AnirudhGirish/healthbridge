@@ -1,0 +1,9 @@
+{% extends "layout.html" %}
+{% from "partials/macros.html" import empty %}
+{% block title %}Hospitals{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-start flex-wrap gap-2"><div><h1 class="page-title">Hospitals</h1><p class="page-sub">Create and manage hospital login accounts. Only accounts created here can access hospital SOS alerts.</p></div><a class="btn btn-primary" href="{{ url_for('admin.hospital_new') }}"><i class="bi bi-plus-lg"></i> Add hospital</a></div>
+<div class="card"><div class="card-body">{% if hospitals %}<div class="table-responsive"><table class="table table-stack mb-0"><thead><tr><th>Hospital</th><th>Contact person</th><th>Email</th><th>Phone</th><th>Address</th><th>Account</th></tr></thead><tbody>
+{% for h in hospitals %}<tr><td data-label="Hospital"><b>{{ h.hospital_profile.hospital_name if h.hospital_profile else h.full_name }}</b></td><td data-label="Contact person">{{ h.full_name }}</td><td data-label="Email">{{ h.email }}</td><td data-label="Phone">{{ h.phone }}</td><td data-label="Address">{{ h.hospital_profile.address if h.hospital_profile else '—' }}</td><td data-label="Account">{{ 'Active' if h.is_active else 'Deactivated' }}</td></tr>{% endfor %}
+</tbody></table></div>{% else %}{{ empty('bi-hospital', 'No hospital accounts have been created yet.') }}{% endif %}</div></div>
+{% endblock %}

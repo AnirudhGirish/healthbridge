@@ -1,0 +1,13 @@
+{% extends "layout.html" %}
+{% from "partials/macros.html" import sample_badge, empty %}
+{% block title %}Doctors{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-start flex-wrap gap-2"><div><h1 class="page-title">Doctors</h1><p class="page-sub">Add and manage doctor records.</p></div>
+  <a class="btn btn-primary" href="{{ url_for('admin.doctor_form') }}"><i class="bi bi-plus-lg"></i> Add doctor</a></div>
+<div class="card"><div class="card-body">{% if doctors %}<div class="table-responsive"><table class="table table-stack mb-0"><thead><tr><th>Name</th><th>Specialization</th><th>Experience</th><th>Fee</th><th>Listed</th><th>Account</th><th></th></tr></thead><tbody>
+  {% for d in doctors %}<tr><td data-label="Name"><b>{{ d.name }}</b> {% if d.is_sample %}{{ sample_badge() }}{% endif %}<div class="small text-muted">{{ d.user.email }}</div></td>
+    <td data-label="Specialization">{{ d.specialization.name if d.specialization else '—' }}</td><td data-label="Experience">{{ d.experience_years }} yrs</td><td data-label="Fee">₹{{ '{:,.0f}'.format(d.consultation_fee) }}</td>
+    <td data-label="Listed">{{ 'Yes' if d.is_listed else 'No' }}</td><td data-label="Account">{{ 'Active' if d.user.is_active else 'Deactivated' }}</td>
+    <td class="text-end"><a class="btn btn-sm btn-outline-primary" href="{{ url_for('admin.doctor_form', doctor_id=d.id) }}">Edit</a></td></tr>{% endfor %}
+</tbody></table></div>{% else %}{{ empty('bi-person-badge', 'No doctors yet.') }}{% endif %}</div></div>
+{% endblock %}

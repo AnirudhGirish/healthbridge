@@ -1,0 +1,9 @@
+{% extends "public.html" %}
+{% block content %}
+<div class="container">
+  <div class="doc-layout">
+    <nav class="doc-toc" aria-label="On this page">{% block toc %}{% endblock %}</nav>
+    <article class="doc">{% block doc %}{% endblock %}</article>
+  </div>
+</div>
+{% endblock %}

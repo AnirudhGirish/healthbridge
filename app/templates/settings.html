@@ -1,0 +1,39 @@
+{% extends "layout.html" %}
+{% from "partials/macros.html" import csrf, field %}
+{% block title %}Settings{% endblock %}
+{% block content %}
+<h1 class="page-title">Settings</h1><p class="page-sub">Manage your account, notifications and privacy.</p>
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="card mb-4" id="profile"><div class="card-header">Edit profile</div><div class="card-body"><p class="text-muted small">Update your name, contact details, medical background and emergency contact.</p><a class="btn btn-outline-primary" href="{{ url_for('profile.index') }}"><i class="bi bi-person"></i> Go to profile</a></div></div>
+    <div class="card mb-4" id="password"><div class="card-header">Change password</div><div class="card-body">
+      <form method="post" action="{{ url_for('settings.password') }}" data-loading="Saving…">{{ csrf() }}
+        {{ field('current_password', 'Current password', type='password', required=True, autocomplete='current-password') }}
+        {{ field('new_password', 'New password', type='password', required=True, autocomplete='new-password', help='At least 8 characters with upper and lower case letters, a number and a special character.') }}
+        {{ field('confirm_password', 'Confirm new password', type='password', required=True, autocomplete='new-password') }}
+        <button class="btn btn-primary" type="submit">Change password</button></form></div></div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card mb-4" id="notifications"><div class="card-header">Notification preferences</div><div class="card-body">
+      <form method="post" action="{{ url_for('settings.preferences') }}">{{ csrf() }}<input type="hidden" name="section" value="notifications">
+        <div class="form-check form-switch mb-2"><input class="form-check-input" type="checkbox" role="switch" id="nm" name="notify_medication" value="1" {% if p.notify_medication %}checked{% endif %}><label class="form-check-label" for="nm">Medication reminders in the app</label></div>
+        <div class="form-check form-switch mb-2"><input class="form-check-input" type="checkbox" role="switch" id="na" name="notify_appointments" value="1" {% if p.notify_appointments %}checked{% endif %}><label class="form-check-label" for="na">Appointment updates</label></div>
+        <div class="form-check form-switch mb-2"><input class="form-check-input" type="checkbox" role="switch" id="ne" name="notify_email" value="1" {% if p.notify_email %}checked{% endif %} {% if not mail_configured %}disabled{% endif %}><label class="form-check-label" for="ne">Email reminders</label>
+          {% if not mail_configured %}<div class="form-text">Email reminders are coming soon.</div>{% endif %}</div>
+        <button class="btn btn-primary btn-sm mt-2" type="submit">Save</button></form></div></div>
+    <div class="card mb-4" id="privacy"><div class="card-header">Privacy settings</div><div class="card-body">
+      <form method="post" action="{{ url_for('settings.preferences') }}">{{ csrf() }}<input type="hidden" name="section" value="privacy">
+        <div class="form-check form-switch mb-2"><input class="form-check-input" type="checkbox" role="switch" id="pm" name="share_medical_in_emergency" value="1" {% if p.share_medical_in_emergency %}checked{% endif %}><label class="form-check-label" for="pm">Include blood group, allergies and conditions in emergency requests</label></div>
+        <div class="form-check form-switch mb-2"><input class="form-check-input" type="checkbox" role="switch" id="pp" name="share_phone_with_doctors" value="1" {% if p.share_phone_with_doctors %}checked{% endif %}><label class="form-check-label" for="pp">Show my phone number to doctors I book</label></div>
+        <button class="btn btn-primary btn-sm mt-2" type="submit">Save</button></form></div></div>
+    <div class="card mb-4" id="account"><div class="card-header">Account</div><div class="card-body">
+      <p class="small text-muted">Signed in as <b>{{ current_user.email }}</b></p>
+      <a class="btn btn-outline-secondary mb-3" href="{{ url_for('settings.export') }}"><i class="bi bi-download"></i> Download my data (JSON)</a>
+      <form method="post" action="{{ url_for('auth.logout') }}" class="mb-3">{{ csrf() }}<button class="btn btn-outline-dark" type="submit"><i class="bi bi-box-arrow-right"></i>Log out</button></form>
+      <hr><h3 class="h6 text-danger">Delete account</h3><p class="small text-muted">Permanently deletes your account, records and uploaded files. This cannot be undone.</p>
+      <form method="post" action="{{ url_for('settings.delete_account') }}" data-confirm="Permanently delete your account and ALL your data?" class="d-flex gap-2">{{ csrf() }}
+        <input class="form-control form-control-sm" type="password" name="password" placeholder="Confirm password" required autocomplete="current-password" aria-label="Password to confirm deletion"><button class="btn btn-sm btn-danger" type="submit">Delete</button></form>
+    </div></div>
+  </div>
+</div>
+{% endblock %}

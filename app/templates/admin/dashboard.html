@@ -1,0 +1,20 @@
+{% extends "layout.html" %}
+{% from "partials/macros.html" import status_badge, empty %}
+{% block title %}Overview{% endblock %}
+{% block content %}
+<h1 class="page-title">Overview</h1><p class="page-sub">Accounts, bookings and emergency requests across HealthBridge.</p>
+{% if stats.open_emergencies %}<div class="alert alert-danger d-flex justify-content-between align-items-center"><span><i class="bi bi-exclamation-octagon-fill"></i> <b>{{ stats.open_emergencies }}</b> emergency request{{ '' if stats.open_emergencies == 1 else 's' }} need attention.</span><a class="btn btn-sm btn-danger" href="{{ url_for('admin.emergencies') }}">Review</a></div>{% endif %}
+<div class="row g-3 mb-4">
+  {% for icon, v, l, u in [('bi-people', stats.users, 'Total users', 'admin.users'), ('bi-person-badge', stats.doctors, 'Total doctors', 'admin.doctors'), ('bi-hospital', stats.hospitals, 'Hospitals', 'admin.hospitals'), ('bi-calendar-check', stats.appointments, 'Total appointments', 'admin.appointments'),
+    ('bi-file-earmark-medical', stats.reports, 'Total medical reports', None), ('bi-exclamation-octagon', stats.emergencies, 'Total emergency requests', 'admin.emergencies')] %}
+  <div class="col-6 col-md-4">{% if u %}<a href="{{ url_for(u) }}" class="card stat-card h-100 text-reset text-decoration-none">{% else %}<div class="card stat-card h-100">{% endif %}<div class="card-body d-flex align-items-center gap-3"><div class="stat-icon"><i class="bi {{ icon }}"></i></div><div><div class="stat-value">{{ v }}</div><div class="stat-label">{{ l }}</div></div></div>{% if u %}</a>{% else %}</div>{% endif %}</div>{% endfor %}
+</div>
+<div class="row g-4">
+  <div class="col-lg-6"><div class="card h-100"><div class="card-header d-flex justify-content-between"><span>Latest emergency requests</span><a class="small" href="{{ url_for('admin.emergencies') }}">All</a></div><div class="card-body">
+    {% for e in emergencies %}<div class="timeline-item"><div class="flex-grow-1"><div class="fw-semibold">{{ e.user.full_name }}</div><div class="small text-muted">{{ e.created_at|dt }} · {{ e.location_text }}</div></div>{{ status_badge(e.status) }}</div>
+    {% else %}{{ empty('bi-shield-check', 'No emergency requests.') }}{% endfor %}</div></div></div>
+  <div class="col-lg-6"><div class="card h-100"><div class="card-header d-flex justify-content-between"><span>Recent system activity</span><a class="small" href="{{ url_for('admin.activity') }}">All</a></div><div class="card-body">
+    {% for l in activity %}<div class="timeline-item"><div class="flex-grow-1"><div class="fw-semibold small">{{ l.action }}</div><div class="small text-muted">{{ l.user.full_name if l.user else 'System / anonymous' }} · {{ l.created_at|dt }}</div></div></div>
+    {% else %}{{ empty('bi-activity', 'No activity yet.') }}{% endfor %}</div></div></div>
+</div>
+{% endblock %}

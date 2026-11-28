@@ -1,0 +1,85 @@
+{% extends "layout.html" %}
+{% from "partials/macros.html" import csrf, status_badge, empty, post_button %}
+{% from "reports/_parts.html" import report_summary, patient_cell, date_cell %}
+{% block title %}Medical reports{% endblock %}
+{% set icons = {'Blood Test':'bi-droplet-half','Urine Test':'bi-cup-straw','Imaging':'bi-soundwave','Radiology':'bi-radioactive',
+                'Prescription':'bi-capsule-pill','Discharge Summary':'bi-hospital','Other':'bi-question-diamond'} %}
+{% block content %}
+<h1 class="page-title">Medical reports</h1><p class="page-sub">Upload a report and HealthBridge reads it, checks that it is a medical document, detects its type and files it under the right category.</p>
+<div class="card mb-4"><div class="card-body">
+  <form id="uploadForm" method="post" action="{{ url_for('reports.upload') }}" enctype="multipart/form-data">{{ csrf() }}
+    <div class="row g-3 align-items-stretch">
+      <div class="col-lg-8">
+        <div class="dropzone h-100" id="dropzone" tabindex="0" role="button" aria-label="Drop a file here or press Enter to browse">
+          <i class="bi bi-cloud-arrow-up"></i>
+          <div class="fw-semibold mt-2">Drag &amp; drop your report here</div>
+          <div class="text-muted small mb-2">PDF, JPG or PNG up to {{ config.MAX_UPLOAD_MB }} MB. Digital PDFs, scans and phone photos all work.</div>
+          <button type="button" class="btn btn-outline-primary btn-sm" id="browseBtn">Browse files</button>
+          <input type="file" id="fileInput" name="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" class="d-none">
+          <div class="mt-2 small fw-semibold" id="fileName"></div>
+        </div>
+      </div>
+      <div class="col-lg-4 d-flex flex-column justify-content-between gap-3">
+        <div><label class="form-label" for="category">Report category</label>
+          <select class="form-select" id="category" name="category">
+            <option value="" selected>Detect automatically (recommended)</option>
+            {% for c in categories %}<option value="{{ c }}">{{ c }}</option>{% endfor %}
+          </select>
+          <div class="form-text">Non-medical files (resumes, ID cards, photos, screenshots) are rejected and never stored.</div>
+        </div>
+        <div class="form-check">
+          <input class="form-check-input" type="checkbox" name="use_ai" value="1" id="useAi" {% if not ai_available %}disabled{% endif %}>
+          <label class="form-check-label small" for="useAi"><b>Use AI to read this document</b>
+            {% if ai_available %}<span class="d-block text-muted">Helps with handwriting. The file is sent to Google Gemini for reading. {% if not local_ocr %}On this server, scans and photos are always read by Gemini.{% else %}Scans that are hard to read are also sent to Gemini automatically.{% endif %} Anything the AI reads is marked for you to check.</span>
+            {% else %}<span class="d-block text-muted">Not available – no AI key is configured on this server.</span>{% endif %}</label>
+        </div>
+        <div>
+          <div class="progress mb-2 d-none" id="progWrap" role="progressbar" aria-label="Upload progress"><div class="progress-bar" id="progBar" style="width:0"></div></div>
+          <div class="small text-muted mb-2 d-none" id="progText" aria-live="polite"></div>
+          <div class="small text-danger mb-2 d-none" id="uploadError" role="alert"></div>
+          <button class="btn btn-primary w-100" type="submit" id="uploadBtn" disabled><i class="bi bi-upload"></i> Upload &amp; scan</button>
+        </div>
+      </div>
+    </div>
+  </form>
+</div></div>
+
+<div class="row g-2 mb-4" id="categoryCards">
+  <div class="col-6 col-md-4 col-xl-3"><a class="card h-100 text-decoration-none cat-card {{ 'active' if not active_category }}" href="{{ url_for('reports.index') }}">
+    <div class="card-body py-2 d-flex align-items-center gap-2"><i class="bi bi-collection fs-4"></i><div><div class="small text-muted">All reports</div><div class="fw-semibold fs-5">{{ total }}</div></div></div></a></div>
+  {% for c in categories %}
+  <div class="col-6 col-md-4 col-xl-3"><a class="card h-100 text-decoration-none cat-card {{ 'active' if active_category == c }}" href="{{ url_for('reports.index', category=c) }}" {% if active_category == c %}aria-current="page"{% endif %}>
+    <div class="card-body py-2 d-flex align-items-center gap-2"><i class="bi {{ icons[c] }} fs-4"></i><div><div class="small text-muted">{{ c }}</div><div class="fw-semibold fs-5">{{ counts.get(c, 0) }}</div></div></div></a></div>
+  {% endfor %}
+  {% if counts.get('Other') or active_category == 'Other' %}
+  <div class="col-6 col-md-4 col-xl-3"><a class="card h-100 text-decoration-none cat-card border-warning {{ 'active' if active_category == 'Other' }}" href="{{ url_for('reports.index', category='Other') }}">
+    <div class="card-body py-2 d-flex align-items-center gap-2"><i class="bi {{ icons['Other'] }} fs-4 text-warning"></i><div><div class="small text-muted">Needs sorting</div><div class="fw-semibold fs-5">{{ counts.get('Other', 0) }}</div></div></div></a></div>
+  {% endif %}
+</div>
+
+<div class="card"><div class="card-header d-flex justify-content-between align-items-center">
+  <span>{% if active_category == 'Other' %}Needs sorting{% else %}{{ active_category or 'All reports' }}{% endif %} ({{ reports|length }})</span>
+  {% if active_category %}<a class="small" href="{{ url_for('reports.index') }}">Show all</a>{% endif %}
+</div><div class="card-body">
+  {% if active_category == 'Other' %}<div class="alert alert-warning small">These are medical documents whose type could not be determined confidently. Open one and choose its category – the details are then read again for that category.</div>{% endif %}
+  {% if reports %}
+  <div class="table-responsive"><table class="table table-stack mb-0 align-middle">
+    <thead><tr><th>Report</th><th>Patient</th><th>Report date</th>{% if not active_category %}<th>Category</th>{% endif %}<th>Summary</th><th></th></tr></thead>
+    <tbody>
+    {% for r in reports %}<tr>
+      <td data-label="Report"><i class="bi {{ 'bi-filetype-pdf' if r.mime_type == 'application/pdf' else 'bi-file-image' }} me-1"></i><a class="fw-semibold" href="{{ url_for('reports.detail', report_id=r.id) }}">{{ r.original_filename|truncate(40) }}</a>
+        <div class="small text-muted">Uploaded {{ r.created_at|dt }}{% if r.ai_assisted %} · <i class="bi bi-stars"></i> AI-assisted{% endif %}</div></td>
+      <td data-label="Patient">{{ patient_cell(r) }}</td>
+      <td data-label="Report date" class="text-nowrap">{{ date_cell(r) }}</td>
+      {% if not active_category %}<td data-label="Category"><a class="text-decoration-none" href="{{ url_for('reports.index', category=r.category) }}">{{ 'Needs sorting' if r.category == 'Other' else r.category }}</a>{% if r.category_confidence is not none %} <span class="small text-muted" title="Detected automatically"><i class="bi bi-cpu"></i></span>{% endif %}</td>{% endif %}
+      <td data-label="Summary" class="small">{{ report_summary(r) }}</td>
+      <td class="text-nowrap text-end">
+        <a class="btn btn-sm btn-primary" href="{{ url_for('reports.detail', report_id=r.id) }}"><i class="bi bi-eye"></i> View details</a>
+        <a class="btn btn-sm btn-outline-secondary" target="_blank" rel="noopener" href="{{ url_for('reports.file', report_id=r.id) }}" title="Open the original document"><i class="bi bi-box-arrow-up-right"></i> Original</a>
+        {{ post_button(url_for('reports.delete', report_id=r.id), '', 'btn btn-sm btn-outline-danger', confirm='Delete this report and its extracted data permanently?', icon='bi-trash') }}</td>
+    </tr>{% endfor %}
+    </tbody></table></div>
+  {% else %}{{ empty('bi-file-earmark-medical', 'No reports in this category yet.') }}{% endif %}
+</div></div>
+{% endblock %}
+{% block scripts %}<script src="{{ asset('js/reports.js') }}" defer></script>{% endblock %}

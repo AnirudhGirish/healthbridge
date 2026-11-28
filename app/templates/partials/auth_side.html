@@ -1,0 +1,15 @@
+<aside class="auth-side" aria-label="About HealthBridge">
+  <a class="brand" href="{{ url_for('main.index') }}"><img src="{{ asset('images/logo.svg') }}" alt="" width="32" height="32"><span>Health<b>Bridge</b></span></a>
+  <div>
+    <h2>{{ side_title|default('Your health record, ready when you need it.') }}</h2>
+    <ul class="mt-4">
+      <li><i class="bi bi-file-earmark-medical" aria-hidden="true"></i><span>Reports read and sorted for you, with anything uncertain marked for checking.</span></li>
+      <li><i class="bi bi-shield-lock" aria-hidden="true"></i><span>Private by default. Your files are never reachable through a public link.</span></li>
+      <li><i class="bi bi-exclamation-octagon" aria-hidden="true"></i><span>One-tap or voice SOS that sends your location to hospitals.</span></li>
+    </ul>
+  </div>
+  <div>
+    <svg class="trace trace-static" viewBox="0 0 600 70" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="M0 45 H210 l10 -36 l14 56 l12 -40 l8 20 H600"/></svg>
+    <p class="small mb-0">Medical emergency? Call <a href="tel:112" class="text-white fw-bold">112</a>.</p>
+  </div>
+</aside>

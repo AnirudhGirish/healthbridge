@@ -1,0 +1,28 @@
+{% extends "layout.html" %}
+{% from "partials/macros.html" import empty %}
+{% block title %}History{% endblock %}
+{% block content %}
+<h1 class="page-title">History</h1><p class="page-sub">Everything in one timeline – only your own records are shown.</p>
+<form class="card mb-4" method="get"><div class="card-body row g-3 align-items-end">
+  <div class="col-md-3"><label class="form-label" for="q">Search</label><input class="form-control" id="q" name="q" value="{{ f.q }}" placeholder="Keyword"></div>
+  <div class="col-md-3"><label class="form-label" for="type">Type</label><select class="form-select" id="type" name="type"><option value="">All records</option>{% for k, (label, icon, c) in types.items() %}<option value="{{ k }}" {% if f.type == k %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+  <div class="col-6 col-md-2"><label class="form-label" for="from">From</label><input class="form-control" type="date" id="from" name="from" value="{{ f['from'] }}"></div>
+  <div class="col-6 col-md-2"><label class="form-label" for="to">To</label><input class="form-control" type="date" id="to" name="to" value="{{ f.to }}"></div>
+  <div class="col-md-2"><label class="form-label" for="sort">Sort</label><select class="form-select" id="sort" name="sort"><option value="desc" {% if f.sort == 'desc' %}selected{% endif %}>Newest first</option><option value="asc" {% if f.sort == 'asc' %}selected{% endif %}>Oldest first</option></select></div>
+  <div class="col-12 d-flex gap-2"><button class="btn btn-primary" type="submit"><i class="bi bi-search"></i> Apply</button><a class="btn btn-outline-secondary" href="{{ url_for('history.index') }}">Reset</a></div>
+</div></form>
+<div class="card"><div class="card-header">{{ total }} record{{ '' if total == 1 else 's' }}</div><div class="card-body">
+  {% for i in items %}
+  <a class="timeline-item text-reset" href="{{ i.url }}">
+    <div class="timeline-icon"><i class="bi {{ types[i.type][1] }}"></i></div>
+    <div class="flex-grow-1"><div class="fw-semibold">{{ i.title }}</div><div class="small text-muted">{{ i.text }}</div></div>
+    <div class="text-end small text-muted text-nowrap"><span class="badge badge-soft d-block mb-1">{{ types[i.type][0] }}</span>{{ i.when|ldt }}</div>
+  </a>
+  {% else %}{{ empty('bi-clock-history', 'No records match your filters.') }}{% endfor %}
+  {% if pages > 1 %}<nav class="mt-3" aria-label="Pages"><ul class="pagination justify-content-center mb-0">
+    {% set args = request.args.to_dict() %}
+    <li class="page-item {{ 'disabled' if page <= 1 }}"><a class="page-link" href="{{ url_for('history.index', **dict(args, page=page-1)) }}">Previous</a></li>
+    <li class="page-item disabled"><span class="page-link">Page {{ page }} of {{ pages }}</span></li>
+    <li class="page-item {{ 'disabled' if page >= pages }}"><a class="page-link" href="{{ url_for('history.index', **dict(args, page=page+1)) }}">Next</a></li></ul></nav>{% endif %}
+</div></div>
+{% endblock %}

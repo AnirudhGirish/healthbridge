@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block body %}
+<main id="main" class="d-flex align-items-center justify-content-center text-center p-4" style="min-height:100vh">
+  <div>
+    <div class="display-1 fw-bold" style="color:var(--hb-primary)">{{ code }}</div>
+    <h1 class="h3">{{ title }}</h1>
+    <p class="text-muted">{{ message }}</p>
+    <a class="btn btn-primary" href="{{ url_for('main.home') if current_user.is_authenticated else url_for('main.index') }}">Go back home</a>
+  </div>
+</main>
+{% endblock %}

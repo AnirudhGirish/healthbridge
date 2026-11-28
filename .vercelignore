@@ -1,0 +1,12 @@
+.venv
+venv
+.env
+.env.*
+!.env.example
+tests
+private_uploads
+app/data/datasets/*.csv
+.pytest_cache
+__pycache__
+Dockerfile
+railway.json

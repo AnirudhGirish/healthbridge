@@ -1,0 +1,56 @@
+{% macro csrf() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}
+
+{% macro field(name, label, value='', type='text', error=None, required=False, placeholder='', help=None, attrs='', autocomplete=None) %}
+<div class="mb-3">
+  <label class="form-label" for="f-{{ name }}">{{ label }}{% if required %} <span class="text-danger" aria-hidden="true">*</span>{% endif %}</label>
+  <input type="{{ type }}" class="form-control{% if error %} is-invalid{% endif %}" id="f-{{ name }}" name="{{ name }}"
+         value="{{ value if value is not none else '' }}" placeholder="{{ placeholder }}" {% if required %}required{% endif %}
+         {% if autocomplete %}autocomplete="{{ autocomplete }}"{% endif %} {% if error or help %}aria-describedby="h-{{ name }}"{% endif %} {{ attrs|safe }}>
+  {% if error %}<div class="invalid-feedback" id="h-{{ name }}">{{ error }}</div>{% elif help %}<div class="form-text" id="h-{{ name }}">{{ help }}</div>{% endif %}
+</div>
+{% endmacro %}
+
+{% macro textarea(name, label, value='', rows=3, placeholder='', help=None, maxlength=2000) %}
+<div class="mb-3">
+  <label class="form-label" for="f-{{ name }}">{{ label }}</label>
+  <textarea class="form-control" id="f-{{ name }}" name="{{ name }}" rows="{{ rows }}" maxlength="{{ maxlength }}" placeholder="{{ placeholder }}">{{ value if value is not none else '' }}</textarea>
+  {% if help %}<div class="form-text">{{ help }}</div>{% endif %}
+</div>
+{% endmacro %}
+
+{% macro risk_badge(level) %}<span class="badge risk-{{ level }}">{{ level }} risk</span>{% endmacro %}
+{% macro status_badge(status) %}<span class="badge status-{{ status }}">{{ status.replace('_', ' ')|title }}</span>{% endmacro %}
+{% macro sample_badge() %}<span class="badge badge-sample" title="Fictional record for development and demonstration"><i class="bi bi-info-circle"></i> Sample data</span>{% endmacro %}
+{% macro avatar(text, size='') %}<span class="avatar {{ size }}" aria-hidden="true">{{ text }}</span>{% endmacro %}
+
+{% macro post_button(url, label, cls='btn btn-sm btn-outline-secondary', confirm=None, icon=None, fields={}) %}
+<form method="post" action="{{ url }}" class="d-inline" {% if confirm %}data-confirm="{{ confirm }}"{% endif %}>
+  {{ csrf() }}{% for k, v in fields.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+  <button type="submit" class="{{ cls }}">{% if icon %}<i class="bi {{ icon }}"></i> {% endif %}{{ label }}</button>
+</form>
+{% endmacro %}
+
+{% macro empty(icon, text) %}<div class="empty-state"><i class="bi {{ icon }}"></i>{{ text }}</div>{% endmacro %}
+
+{% macro disclaimer(text=None) %}
+<div class="disclaimer d-flex gap-2"><i class="bi bi-info-circle-fill mt-1"></i>
+  <div>{{ text or "HealthBridge gives preliminary guidance only. It is not a medical diagnosis and does not replace a consultation with a qualified healthcare professional." }}</div></div>
+{% endmacro %}
+
+{% macro password_field(name, label, error=None, autocomplete='current-password', help=None, rules=False) %}
+<div class="mb-3">
+  <label class="form-label" for="f-{{ name }}">{{ label }} <span class="text-danger" aria-hidden="true">*</span></label>
+  <div class="pw-field">
+    <input type="password" class="form-control{% if error %} is-invalid{% endif %}" id="f-{{ name }}" name="{{ name }}" required autocomplete="{{ autocomplete }}"
+           {% if error or help or rules %}aria-describedby="h-{{ name }}"{% endif %}>
+    <button type="button" class="pw-toggle" data-toggle-password="f-{{ name }}" aria-label="Show password" aria-pressed="false"><i class="bi bi-eye" aria-hidden="true"></i></button>
+  </div>
+  {% if rules %}
+  <div class="pw-meter" aria-hidden="true"><span id="pwBar"></span></div>
+  <ul class="pw-rules" id="h-{{ name }}" aria-live="polite" data-pw-rules="f-{{ name }}">
+    <li data-rule="len">8+ characters</li><li data-rule="lower">lowercase</li><li data-rule="upper">uppercase</li><li data-rule="digit">a number</li><li data-rule="symbol">a symbol</li>
+  </ul>
+  {% endif %}
+  {% if error %}<div class="invalid-feedback d-block" {% if not rules %}id="h-{{ name }}"{% endif %}>{{ error }}</div>{% elif help and not rules %}<div class="form-text" id="h-{{ name }}">{{ help }}</div>{% endif %}
+</div>
+{% endmacro %}

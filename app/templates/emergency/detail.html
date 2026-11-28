@@ -1,0 +1,31 @@
+{% extends "layout.html" %}
+{% from "partials/macros.html" import status_badge, post_button %}
+{% block title %}Emergency request{% endblock %}
+{% block content %}
+<a class="small" href="{{ url_for('emergency.index') }}"><i class="bi bi-arrow-left"></i> Emergency</a>
+<h1 class="page-title mt-2">Emergency request #{{ e.id }}</h1>
+<div class="alert alert-danger"><h2 class="h5"><i class="bi bi-telephone-fill"></i> Call 112 for immediate help</h2>
+  Your request has been <b>sent to the hospitals registered on HealthBridge</b> and to its administrators{% if e.assigned_hospital %}, and <b>{{ e.assigned_hospital.hospital_profile.hospital_name if e.assigned_hospital.hospital_profile else 'a hospital' }} has accepted it</b>{% else %}. No hospital has accepted it yet{% endif %}. <b>HealthBridge does not dispatch ambulances.</b> If you need urgent help, call <a class="alert-link fw-bold" href="tel:112">112</a> (India Emergency Response Support System) right now.</div>
+<div class="row g-4">
+  <div class="col-lg-6"><div class="card"><div class="card-header d-flex justify-content-between"><span>Request details</span>{{ status_badge(e.status) }}</div><div class="card-body">
+    <dl class="row mb-0">
+      <dt class="col-sm-4 text-muted fw-normal">Created</dt><dd class="col-sm-8">{{ e.created_at|dt }}</dd>
+      <dt class="col-sm-4 text-muted fw-normal">Location</dt><dd class="col-sm-8">{{ e.location_text }}{% if e.location_source == 'gps' %} <span class="badge badge-soft">GPS{% if e.accuracy_m %} ±{{ e.accuracy_m }} m{% endif %}</span>{% elif e.location_source == 'manual' %} <span class="badge badge-soft">Entered manually</span>{% endif %}
+        {% if e.map_url %}<br><a target="_blank" rel="noopener" href="{{ e.map_url }}">View on map</a>{% endif %}</dd>
+      <dt class="col-sm-4 text-muted fw-normal">Your message</dt><dd class="col-sm-8">{{ e.message or '—' }}</dd>
+      <dt class="col-sm-4 text-muted fw-normal">Hospital</dt><dd class="col-sm-8">{% if e.assigned_hospital %}{{ e.assigned_hospital.hospital_profile.hospital_name if e.assigned_hospital.hospital_profile else e.assigned_hospital.full_name }}{% if e.assigned_at %} <span class="text-muted small">(accepted {{ e.assigned_at|dt }})</span>{% endif %}{% else %}Waiting for a hospital to accept{% endif %}</dd>
+      <dt class="col-sm-4 text-muted fw-normal">Hospital update</dt><dd class="col-sm-8">{{ e.hospital_note or '—' }}</dd>
+      <dt class="col-sm-4 text-muted fw-normal">Admin note</dt><dd class="col-sm-8">{{ e.admin_note or '—' }}</dd>
+    </dl>
+    {% if e.status in ('open', 'acknowledged', 'in_progress') %}<hr>{{ post_button(url_for('emergency.cancel', request_id=e.id), 'Cancel this request', 'btn btn-outline-secondary', confirm='Cancel this emergency request?') }}{% endif %}
+  </div></div></div>
+  <div class="col-lg-6"><div class="card"><div class="card-header">Information shared with responders</div><div class="card-body">
+    {% set s = e.info_snapshot or {} %}
+    <dl class="row small mb-0">
+      <dt class="col-5 text-muted fw-normal">Name</dt><dd class="col-7">{{ s.name }}</dd><dt class="col-5 text-muted fw-normal">Phone</dt><dd class="col-7">{{ s.phone }}</dd>
+      <dt class="col-5 text-muted fw-normal">Emergency contact</dt><dd class="col-7">{% if s.emergency_contact %}{{ s.emergency_contact.name }} · {{ s.emergency_contact.phone }}{% else %}—{% endif %}</dd>
+      {% if s.medical_shared %}<dt class="col-5 text-muted fw-normal">Blood group</dt><dd class="col-7">{{ s.blood_group or '—' }}</dd><dt class="col-5 text-muted fw-normal">Allergies</dt><dd class="col-7">{{ s.allergies or '—' }}</dd>
+      <dt class="col-5 text-muted fw-normal">Conditions</dt><dd class="col-7">{{ s.conditions or '—' }}</dd>{% else %}<dt class="col-12 text-muted fw-normal">Medical details were not shared.</dt>{% endif %}
+    </dl></div></div></div>
+</div>
+{% endblock %}

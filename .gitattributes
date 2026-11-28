@@ -1,0 +1,21 @@
+# Normalize all text files to LF in the repository and on checkout.
+* text=auto eol=lf
+
+# Windows-only scripts keep CRLF
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+
+# Binaries: never touch
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.svg -text
+
+# Large dataset tracked with Git LFS
+app/data/datasets/medical_symptoms_cleaned.csv filter=lfs diff=lfs merge=lfs -text

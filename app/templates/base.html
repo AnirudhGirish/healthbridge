@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <meta name="description" content="{% block description %}HealthBridge keeps your health records, medical reports, appointments and emergency details in one place, and helps you understand symptoms and act fast in an emergency.{% endblock %}">
+  <meta name="theme-color" content="#0d2b33">
+  <meta name="color-scheme" content="light">
+  <title>{% block title %}HealthBridge{% endblock %} – HealthBridge</title>
+  <link rel="icon" href="{{ asset('images/logo.svg') }}" type="image/svg+xml">
+  <link rel="preload" href="{{ url_for('static', filename='fonts/atkinson-next-latin.woff2') }}" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="{{ css_bundle() }}">
+  {% block head %}{% endblock %}
+</head>
+<body data-max-upload-mb="{{ config.MAX_UPLOAD_MB }}"
+      {% if current_user.is_authenticated and current_user.role == 'patient' %}data-reminders="1" data-reminders-url="{{ url_for('medications.due') }}"
+      data-voice-sos="1" data-sos-url="{{ url_for('emergency.create') }}"{% endif %}>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  {% block body %}{% endblock %}
+
+  <div class="toast-container position-fixed top-0 end-0 p-3" id="toastBox" aria-live="polite" aria-atomic="false">
+    {% for category, message in get_flashed_messages(with_categories=true) %}
+    <div class="toast flash align-items-center text-bg-{{ {'message': 'primary', 'info': 'primary'}.get(category, category) }} border-0" role="{{ 'alert' if category == 'danger' else 'status' }}">
+      <div class="d-flex"><div class="toast-body">{{ message }}</div>
+        <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Dismiss"></button></div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <section class="cookie-banner" id="cookieBanner" hidden aria-labelledby="cookieTitle" role="region">
+    <h2 id="cookieTitle">Cookies on HealthBridge</h2>
+    <p>We only use cookies that are needed to keep you signed in and to protect forms from forgery. There are no advertising or tracking cookies. <a href="{{ url_for('main.cookies') }}">Read the cookie policy</a>.</p>
+    <div class="d-flex gap-2 flex-wrap">
+      <button type="button" class="btn btn-primary btn-sm" data-consent="essential">Accept essential cookies</button>
+      <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('main.cookies') }}">Manage</a>
+    </div>
+  </section>
+
+  {% if current_user.is_authenticated and current_user.role == 'patient' %}
+  <div class="sos-overlay" id="sosOverlay" hidden role="alertdialog" aria-modal="true" aria-labelledby="sosOverlayTitle" aria-describedby="sosOverlayText">
+    <div>
+      <h2 id="sosOverlayTitle">Sending an emergency request</h2>
+      <div class="countdown" id="sosCountdown" style="--p:1"><span id="sosCountdownNum">10</span></div>
+      <p id="sosOverlayText">Your location and the medical details you chose to share will be sent to hospitals on HealthBridge. Say “cancel” or press the button to stop.</p>
+      <div class="d-flex gap-2 justify-content-center flex-wrap">
+        <button type="button" class="btn btn-light btn-lg" id="sosCancel"><i class="bi bi-x-lg" aria-hidden="true"></i> Cancel</button>
+        <button type="button" class="btn btn-danger btn-lg" id="sosSendNow"><i class="bi bi-send-fill" aria-hidden="true"></i> Send now</button>
+      </div>
+      <p class="mt-4 mb-0"><a class="call-112 d-inline-flex" href="tel:112"><i class="bi bi-telephone-fill" aria-hidden="true"></i> Call 112</a></p>
+    </div>
+  </div>
+  {% endif %}
+
+  <script src="{{ asset('vendor/bootstrap/bootstrap.bundle.min.js') }}" defer></script>
+  <script src="{{ asset('js/app.js') }}" defer></script>
+  {% if current_user.is_authenticated and current_user.role == 'patient' %}<script src="{{ asset('js/voice_sos.js') }}" defer></script>{% endif %}
+  {% block scripts %}{% endblock %}
+</body>
+</html>

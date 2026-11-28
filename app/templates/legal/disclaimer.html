@@ -1,0 +1,16 @@
+{% extends "legal/_doc.html" %}
+{% block title %}Medical disclaimer{% endblock %}
+{% block toc %}<a href="#emergency">Emergencies</a><a href="#symptoms">Symptom checks</a><a href="#reports">Report readings</a><a href="#references">Reference information</a>{% endblock %}
+{% block doc %}
+<h1>Medical disclaimer</h1>
+<p class="updated">Last updated {{ legal_updated }}</p>
+<div class="callout"><p class="mb-0"><b>HealthBridge is not a medical service and does not replace a doctor.</b> It does not diagnose conditions, recommend treatment or prescribe medicines.</p></div>
+<h2 id="emergency">Emergencies</h2>
+<p>If you or someone else may be seriously ill or injured, call <a href="tel:112">112</a> or go to the nearest emergency department. Do not wait for HealthBridge. The SOS feature alerts hospitals registered on HealthBridge; it does not dispatch an ambulance and a response is not guaranteed.</p>
+<h2 id="symptoms">Symptom checks</h2>
+<p>The symptom check combines a rule-based safety engine with optional AI. It recognises a limited set of symptoms and conditions, has not been clinically validated, and gives no probabilities. Use the result to decide how quickly to see a professional and what to tell them, not to rule anything out.</p>
+<h2 id="reports">Report readings</h2>
+<p>Text is read from documents automatically and can be misread, especially from photos, handwriting and poor scans. A value is marked LOW, IN RANGE or HIGH only by comparing it with the reference range printed on that row of your report; ranges depend on the laboratory, your age, sex and other factors. Always compare with the original and discuss results with your doctor.</p>
+<h2 id="references">Reference information</h2>
+<p>Linked and summarised information comes from public sources such as MedlinePlus and, when AI is used, web pages found by Google Search. It is general information, not advice about your situation.</p>
+{% endblock %}

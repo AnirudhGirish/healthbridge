@@ -1,0 +1,97 @@
+{% extends "layout.html" %}
+{% from "partials/macros.html" import status_badge, empty %}
+{% block title %}Emergency SOS{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1 class="page-title">Emergency SOS</h1>
+    <p class="page-sub">Send your location and emergency details to hospitals on HealthBridge, by button or by voice.</p></div>
+</div>
+
+<div class="sos-stage mb-4">
+  <section class="sos-panel sos-main" aria-labelledby="sosNowTitle">
+    <h2 id="sosNowTitle">Need help now?</h2>
+    <p>If someone's life may be in danger, call 112 first. Then use SOS so hospitals have your location and medical details.</p>
+    <a class="call-112" href="tel:112"><i class="bi bi-telephone-fill" aria-hidden="true"></i> Call 112, India's emergency number</a>
+    <button type="button" class="sos-button" data-sos-trigger aria-describedby="sosHint">SOS<small>Tap to send</small></button>
+    <p class="small text-center mb-0" id="sosHint">After you tap, you have 5 seconds to cancel before it is sent.</p>
+  </section>
+
+  <section class="sos-panel" id="voice" aria-labelledby="voiceTitle">
+    <h2 class="h5" id="voiceTitle">Voice SOS</h2>
+    <p class="text-muted">Turn it on once and HealthBridge listens whenever it is open in this browser, on any page. Say <b>“help me”</b>, <b>“help needed”</b> or <b>“emergency”</b> and the request is sent after a 10-second countdown that you can stop by saying <b>“cancel”</b>.</p>
+    <div class="voice-card panel panel-pad mb-3">
+      <div class="mic-orb" id="micOrb" data-state="off" aria-hidden="true"><i class="bi bi-mic-mute"></i></div>
+      <div class="flex-grow-1">
+        <div class="fw-bold" id="voiceStatus" role="status" aria-live="polite">Voice SOS is off.</div>
+        <div class="small text-muted" id="voiceHeard" aria-live="off"></div>
+      </div>
+    </div>
+    <button type="button" class="btn btn-primary" id="voiceToggle" aria-pressed="false">Turn voice SOS on</button>
+    <details class="mt-3 small text-muted">
+      <summary>How voice SOS works and its limits</summary>
+      <ul class="mt-2 mb-0">
+        <li>Your browser asks for the microphone the first time. HealthBridge never records or stores audio; your browser's speech service turns speech into text.</li>
+        <li>It only listens while HealthBridge is open and the tab is active. It cannot hear you when the browser is closed or the phone is locked.</li>
+        <li>Works best in Chrome and Edge. English, plus “bachao” and “madad”.</li>
+      </ul>
+    </details>
+  </section>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-7">
+    <section class="card mb-4" aria-labelledby="addTitle">
+      <div class="card-header" id="addTitle">Help responders find you <span class="text-muted fw-normal small">(optional)</span></div>
+      <div class="card-body">
+        <p class="small" id="locStatus">Your location is requested when you send an SOS.</p>
+        <div class="mb-3"><label class="form-label" for="manualLoc">Where are you?</label>
+          <input class="form-control" id="manualLoc" maxlength="400" placeholder="Address, landmark, area and city" autocomplete="street-address">
+          <div class="form-text">Useful indoors or when GPS is off. Sent with every SOS from this page.</div></div>
+        <div class="mb-0"><label class="form-label" for="sosMsg">What is happening?</label>
+          <textarea class="form-control" id="sosMsg" rows="2" maxlength="500" placeholder="For example: chest pain, fell on the stairs, my father is unconscious"></textarea></div>
+      </div>
+    </section>
+    <section class="card" aria-labelledby="histTitle">
+      <div class="card-header" id="histTitle">Your emergency requests</div>
+      <div class="card-body py-1">
+        {% for e in items %}
+        <a class="timeline-item" href="{{ url_for('emergency.detail', request_id=e.id) }}">
+          <div class="flex-grow-1"><div class="fw-bold">{{ e.created_at|dt }}</div><div class="small text-muted">{{ e.location_text }}{% if e.assigned_hospital %}, accepted by {{ e.assigned_hospital.hospital_profile.hospital_name if e.assigned_hospital.hospital_profile else 'a hospital' }}{% endif %}</div></div>
+          {{ status_badge(e.status) }}</a>
+        {% else %}<div class="py-3">{{ empty('bi-shield-check', 'You have not sent any emergency requests.') }}</div>{% endfor %}
+      </div>
+    </section>
+  </div>
+  <div class="col-lg-5">
+    <section class="card mb-4" aria-labelledby="shareTitle">
+      <div class="card-header d-flex justify-content-between align-items-center"><span id="shareTitle">What hospitals will see</span><a class="small fw-normal" href="{{ url_for('settings.index') }}#privacy">Change</a></div>
+      <div class="card-body">
+        <dl class="row small mb-0">
+          <dt class="col-5 text-muted fw-normal">Name</dt><dd class="col-7">{{ snapshot.name }}</dd>
+          <dt class="col-5 text-muted fw-normal">Phone</dt><dd class="col-7">{{ snapshot.phone }}</dd>
+          <dt class="col-5 text-muted fw-normal">Emergency contact</dt><dd class="col-7">{% if snapshot.emergency_contact %}{{ snapshot.emergency_contact.name }}, {{ snapshot.emergency_contact.phone }}{% else %}<a href="{{ url_for('profile.index') }}#emergency-contact">Add an emergency contact</a>{% endif %}</dd>
+          {% if snapshot.medical_shared %}
+          <dt class="col-5 text-muted fw-normal">Blood group</dt><dd class="col-7">{{ snapshot.blood_group or 'Not set' }}</dd>
+          <dt class="col-5 text-muted fw-normal">Allergies</dt><dd class="col-7">{{ snapshot.allergies or 'None recorded' }}</dd>
+          <dt class="col-5 text-muted fw-normal">Conditions</dt><dd class="col-7">{{ snapshot.conditions or 'None recorded' }}</dd>
+          <dt class="col-5 text-muted fw-normal">Medicines</dt><dd class="col-7">{{ snapshot.current_medications or 'None recorded' }}</dd>
+          {% else %}<dd class="col-12 text-muted">Your medical details are not shared. You can change this in privacy settings.</dd>{% endif %}
+        </dl>
+        {% if not snapshot.emergency_contact or (snapshot.medical_shared and not snapshot.blood_group) %}
+        <a class="btn btn-outline-primary btn-sm mt-3" href="{{ url_for('profile.index') }}">Complete my emergency details</a>{% endif %}
+      </div>
+    </section>
+    <section class="card" aria-labelledby="nextTitle">
+      <div class="card-header" id="nextTitle">What happens after you send it</div>
+      <div class="card-body">
+        <ol class="steps-plain">
+          <li>Every hospital on HealthBridge and its administrators are alerted straight away.</li>
+          <li>The first hospital to accept sees your location and the details above.</li>
+          <li>You see who accepted and their updates on the request page.</li>
+        </ol>
+        <p class="small text-muted mb-0">HealthBridge does not send ambulances, and a hospital response is not guaranteed.</p>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

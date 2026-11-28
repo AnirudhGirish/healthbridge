@@ -1,0 +1,20 @@
+{% extends "layout.html" %}
+{% from "partials/macros.html" import post_button, empty %}
+{% block title %}Users{% endblock %}
+{% block content %}
+<h1 class="page-title">Users</h1><p class="page-sub">Registered accounts. Medical records are not shown here.</p>
+<form class="card mb-4" method="get"><div class="card-body row g-3 align-items-end">
+  <div class="col-md-5"><label class="form-label" for="q">Search name or email</label><input class="form-control" id="q" name="q" value="{{ q }}"></div>
+  <div class="col-md-3"><label class="form-label" for="role">Role</label><select class="form-select" id="role" name="role"><option value="">All</option>{% for r in ('patient','doctor','hospital','admin') %}<option {% if role == r %}selected{% endif %}>{{ r }}</option>{% endfor %}</select></div>
+  <div class="col-md-4 d-flex gap-2"><button class="btn btn-primary" type="submit">Filter</button><a class="btn btn-outline-secondary" href="{{ url_for('admin.users') }}">Reset</a></div></div></form>
+<div class="card"><div class="card-body">{% if users %}<div class="table-responsive"><table class="table table-stack mb-0"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Joined</th><th>Last login</th><th></th></tr></thead><tbody>
+  {% for u in users %}<tr><td data-label="Name"><b>{{ u.full_name }}</b></td><td data-label="Email">{{ u.email }}</td><td data-label="Role"><span class="badge badge-soft text-capitalize">{{ u.role }}</span></td>
+    <td data-label="Status">{% if u.is_active %}<span class="badge status-confirmed">Active</span>{% else %}<span class="badge status-cancelled">Deactivated</span>{% endif %}</td>
+    <td data-label="Joined">{{ u.created_at|dt('%d %b %Y') }}</td><td data-label="Last login">{{ u.last_login_at|dt if u.last_login_at else '—' }}</td>
+    <td class="text-end text-nowrap">{% if u.id != current_user.id %}
+      {{ post_button(url_for('admin.user_action', user_id=u.id, action='toggle'), 'Deactivate' if u.is_active else 'Activate', 'btn btn-sm btn-outline-secondary', confirm=('Deactivate this account?' if u.is_active else None)) }}
+      {% if u.role == 'patient' %}{{ post_button(url_for('admin.user_action', user_id=u.id, action='make-admin'), 'Make admin', 'btn btn-sm btn-outline-primary', confirm='Give this user full administrator access?') }}
+      {% elif u.role == 'admin' %}{{ post_button(url_for('admin.user_action', user_id=u.id, action='make-patient'), 'Remove admin', 'btn btn-sm btn-outline-danger', confirm='Remove administrator access?') }}{% endif %}
+    {% else %}<span class="small text-muted">You</span>{% endif %}</td></tr>{% endfor %}
+</tbody></table></div>{% else %}{{ empty('bi-people', 'No users found.') }}{% endif %}</div></div>
+{% endblock %}

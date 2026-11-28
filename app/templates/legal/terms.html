@@ -1,0 +1,60 @@
+{% extends "legal/_doc.html" %}
+{% block title %}Terms of Service{% endblock %}
+{% block description %}The terms that apply when you use HealthBridge.{% endblock %}
+{% block toc %}<a href="#service">The service</a><a href="#medical">Not medical advice</a><a href="#eligibility">Who can use it</a><a href="#account">Your account</a><a href="#use">Acceptable use</a><a href="#content">Your content</a><a href="#ai">AI features</a><a href="#emergency">Emergency features</a><a href="#availability">Availability</a><a href="#liability">Liability</a><a href="#ending">Ending your use</a><a href="#changes">Changes</a><a href="#law">Governing law</a><a href="#contact">Contact</a>{% endblock %}
+{% block doc %}
+<h1>Terms of Service</h1>
+<p class="updated">Last updated {{ legal_updated }}</p>
+<p>These terms apply when you create an account on or use HealthBridge (“HealthBridge”, “we”, “us”). By creating an account you agree to them. If you do not agree, do not use HealthBridge.</p>
+
+<h2 id="service">1. The service</h2>
+<p>HealthBridge is a personal health-records application. It lets you store and read medical reports, check symptoms, keep medication reminders, log health measurements, book appointments with doctors listed on HealthBridge and send emergency requests to hospitals registered on HealthBridge.</p>
+
+<h2 id="medical">2. HealthBridge is not medical advice</h2>
+<div class="callout"><p class="mb-0">HealthBridge does not diagnose, treat or prescribe. Symptom results, report readings and reference information are general information only. Always consult a qualified healthcare professional about your health, and never delay seeking care because of something you read on HealthBridge. In an emergency call 112.</p></div>
+<p>Readings of uploaded documents are produced automatically and can be wrong. You are responsible for checking them against the original document before relying on them. See the <a href="{{ url_for('main.disclaimer') }}">medical disclaimer</a>.</p>
+
+<h2 id="eligibility">3. Who can use HealthBridge</h2>
+<p>You must be at least 18 years old to create an account. A parent or legal guardian may use their own account to keep records for a child in their care. Doctor and hospital accounts are created only by HealthBridge administrators after verification.</p>
+
+<h2 id="account">4. Your account</h2>
+<ul><li>Give accurate information and keep it up to date, especially your emergency contact and medical background.</li>
+<li>Keep your password secret and do not share your account. Tell us at once if you think someone else has accessed it.</li>
+<li>You are responsible for activity on your account until you tell us it has been compromised.</li></ul>
+
+<h2 id="use">5. Acceptable use</h2>
+<p>You must not:</p>
+<ul><li>upload documents about another person without their permission, or that you have no right to hold;</li>
+<li>send false emergency requests or misuse the SOS feature;</li>
+<li>try to access other users' data, probe or disrupt the service, or bypass its security or rate limits;</li>
+<li>upload malware or content that is unlawful, abusive or infringes others' rights;</li>
+<li>use automated tools to scrape or overload the service.</li></ul>
+<p>We may suspend accounts that break these rules, and report false emergency requests or unlawful activity to the authorities where required.</p>
+
+<h2 id="content">6. Your content</h2>
+<p>You keep ownership of everything you upload or enter. You give us permission to store and process it only to provide HealthBridge to you, as described in the <a href="{{ url_for('main.privacy') }}">Privacy Policy</a>. You can download your data or delete your account at any time from Settings.</p>
+
+<h2 id="ai">7. AI features</h2>
+<p>Some features use Google Gemini: the guided symptom chat, symptom understanding, reference summaries, and reading documents that are hard to read or that you choose to have read by AI. AI output can be incomplete or wrong. HealthBridge always applies its own safety rules first, never lets AI lower an emergency warning, and marks AI-read values for you to check.</p>
+
+<h2 id="emergency">8. Emergency features</h2>
+<p>An SOS request is delivered to hospitals registered on HealthBridge and to its administrators. HealthBridge does not dispatch ambulances, does not guarantee that any hospital will respond, and depends on your device, browser, location services and internet connection. Voice SOS only works while HealthBridge is open in a supported browser. <b>Always call 112 first in a life-threatening emergency.</b></p>
+
+<h2 id="availability">9. Availability</h2>
+<p>We work to keep HealthBridge available and secure, but we do not promise uninterrupted service. We may change or withdraw features, and we will tell you in advance when a change significantly affects you.</p>
+
+<h2 id="liability">10. Liability</h2>
+<p>HealthBridge is provided “as is”. To the extent permitted by law, we are not liable for decisions made on the basis of information shown in HealthBridge, for errors in automated readings, for a hospital's or doctor's actions, or for indirect losses. Nothing in these terms limits liability that cannot be limited under applicable law.</p>
+
+<h2 id="ending">11. Ending your use</h2>
+<p>You can delete your account at any time in Settings; your records and files are then permanently deleted. We may suspend or close accounts that break these terms, after notice where reasonable.</p>
+
+<h2 id="changes">12. Changes to these terms</h2>
+<p>We will update the date above when these terms change and tell you in the app about material changes. Continuing to use HealthBridge after a change means you accept it.</p>
+
+<h2 id="law">13. Governing law</h2>
+<p>These terms are governed by the laws of India. Courts in India have jurisdiction over any dispute, without affecting any rights you have under the law of your place of residence.</p>
+
+<h2 id="contact">14. Contact</h2>
+<p>Questions about these terms: <a href="mailto:{{ contact_email }}">{{ contact_email }}</a>.</p>
+{% endblock %}

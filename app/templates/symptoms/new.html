@@ -1,0 +1,87 @@
+{% extends "layout.html" %}
+{% from "partials/macros.html" import csrf, disclaimer, textarea %}
+{% block title %}Symptom check{% endblock %}
+{% macro radios(name, label, options, error=None) %}
+<fieldset class="mb-3"><legend class="form-label fs-6 mb-1">{{ label }} <span class="text-danger" aria-hidden="true">*</span></legend>
+  <div class="d-flex flex-wrap gap-2">{% for o in options %}
+    <input type="radio" class="btn-check" name="{{ name }}" id="{{ name }}-{{ loop.index }}" value="{{ o }}" {% if form.get(name) == o %}checked{% endif %} required>
+    <label class="btn btn-outline-primary btn-sm" for="{{ name }}-{{ loop.index }}">{{ o }}</label>{% endfor %}</div>
+  {% if error %}<div class="text-danger small mt-1">{{ error }}</div>{% endif %}
+</fieldset>
+{% endmacro %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+  <div><h1 class="page-title">Symptom check</h1>
+    <p class="page-sub">Describe how you feel in your own words – informal language and spelling mistakes are fine.</p></div>
+  <a class="btn btn-outline-primary" href="{{ url_for('symptoms.history') }}"><i class="bi bi-clock-history"></i> Assessment history</a>
+</div>
+
+<div class="alert alert-danger d-flex gap-2">
+  <i class="bi bi-exclamation-octagon-fill fs-5"></i>
+  <div><b>Medical emergency?</b> For chest pain, severe breathing difficulty, stroke signs (face drooping, arm weakness, slurred speech),
+    heavy bleeding or unconsciousness, call <a href="tel:112" class="alert-link">112</a> immediately. Do not wait for this tool.</div>
+</div>
+
+<ul class="nav nav-tabs" role="tablist">
+  <li class="nav-item" role="presentation"><button class="nav-link {{ 'active' if not errors }}" id="tab-chat" data-bs-toggle="tab" data-bs-target="#pane-chat" type="button" role="tab" aria-controls="pane-chat" aria-selected="{{ 'false' if errors else 'true' }}"><i class="bi bi-chat-dots"></i> Guided chat</button></li>
+  <li class="nav-item" role="presentation"><button class="nav-link {{ 'active' if errors }}" id="tab-form" data-bs-toggle="tab" data-bs-target="#pane-form" type="button" role="tab" aria-controls="pane-form" aria-selected="{{ 'true' if errors else 'false' }}"><i class="bi bi-ui-checks"></i> Quick form</button></li>
+</ul>
+<div class="tab-content card border-top-0 rounded-top-0 shadow-sm mb-3">
+  <div class="tab-pane fade {{ 'show active' if not errors }} card-body" id="pane-chat" role="tabpanel" aria-labelledby="tab-chat">
+    <div class="d-flex align-items-center gap-2 mb-3"><span class="avatar"><i class="bi bi-robot"></i></span>
+      <div><b>HealthBridge assistant</b><div class="small text-muted">{{ 'AI-powered (Google Gemini) with a local safety engine' if ai_chat else 'Running on the local engine (AI not configured)' }}</div></div></div>
+    <div id="chatMessages" class="d-flex flex-column gap-3 mb-3" style="height:380px; overflow-y:auto;" aria-live="polite">
+      <div class="d-flex justify-content-start"><div class="bg-light border rounded-3 p-3" style="max-width:85%;">
+        Hello! Tell me what symptoms you are experiencing – for example “my head has been hurting since yesterday and I feel dizzy”.
+        I will ask up to three short follow-up questions.</div></div>
+    </div>
+    <div id="chatError" class="alert alert-danger d-none" role="alert"></div>
+    <div id="emergencyWarning" class="alert alert-danger d-none" role="alert">
+      <h2 class="h6"><i class="bi bi-exclamation-octagon-fill"></i> Possible emergency</h2>
+      What you described may need emergency care. Stop this assessment and call <a href="tel:112" class="alert-link">112</a> or go to the nearest emergency department now.</div>
+    <div class="input-group">
+      <input type="text" id="chatInput" class="form-control" maxlength="1000" placeholder="Type your symptoms here…" autocomplete="off" aria-label="Your message">
+      <button class="btn btn-primary" id="sendMessage" type="button"><i class="bi bi-send-fill"></i> Send</button>
+    </div>
+    <div class="d-flex justify-content-between align-items-center mt-3 flex-wrap gap-2">
+      <small class="text-muted">The assistant collects information – it does not diagnose.</small>
+      <button class="btn btn-success" id="finishAssessment" type="button" disabled><i class="bi bi-clipboard-check"></i> Finish assessment</button>
+    </div>
+    <div id="assessmentError" class="text-danger small mt-2 d-none" role="alert"></div>
+    <form id="chatAssessmentForm" method="POST" action="{{ url_for('symptoms.assess') }}" class="d-none">{{ csrf() }}
+      <input type="hidden" name="conditions" value="{{ mb.conditions or '' }}"><input type="hidden" name="medications" value="{{ mb.current_medications or '' }}">
+      <input type="hidden" name="allergies" value="{{ mb.allergies or '' }}"><input type="hidden" name="history" value="{{ mb.medical_history or '' }}"></form>
+  </div>
+
+  <div class="tab-pane fade {{ 'show active' if errors }} card-body" id="pane-form" role="tabpanel" aria-labelledby="tab-form">
+    <form id="assessForm" method="post" action="{{ url_for('symptoms.assess') }}" novalidate>{{ csrf() }}
+      <div class="mb-3"><label class="form-label" for="description">Describe your symptoms <span class="text-danger" aria-hidden="true">*</span></label>
+        <textarea class="form-control{% if errors.description %} is-invalid{% endif %}" id="description" name="description" rows="4" maxlength="3000" required
+          placeholder="e.g. I have a burning sensation while urinating and mild fever since two days">{{ form.get('description', '') }}</textarea>
+        <div class="d-flex justify-content-between"><div class="invalid-feedback d-block">{{ errors.description or '' }}</div><small class="text-muted" id="descCount">0 / 3000</small></div></div>
+      {{ radios('onset', 'When did it start?', onset, errors.onset) }}
+      <div class="mb-3 {{ '' if form.get('onset') == 'Other' else 'd-none' }}" id="onsetOtherWrap"><label class="form-label" for="onset_other">When exactly?</label>
+        <input class="form-control" id="onset_other" name="onset_other" maxlength="60" value="{{ form.get('onset_other', '') }}"></div>
+      <div class="mb-3"><label class="form-label" for="duration">How long has it lasted? <span class="text-muted small">(optional)</span></label>
+        <input class="form-control" id="duration" name="duration" maxlength="100" placeholder="e.g. 3 days, on and off for 2 weeks" value="{{ form.get('duration', '') }}"></div>
+      {{ radios('severity', 'How severe is it?', severity, errors.severity) }}
+      {{ radios('progression', 'How is it changing?', progression, errors.progression) }}
+      {{ radios('experienced_before', 'Have you had this before?', before, errors.experienced_before) }}
+      <details class="mb-3" {% if mb.conditions or mb.current_medications or mb.allergies or mb.medical_history %}open{% endif %}>
+        <summary class="fw-semibold mb-2" style="cursor:pointer">Medical background <span class="text-muted small fw-normal">(optional – prefilled from your profile)</span></summary>
+        <div class="row"><div class="col-md-6">{{ textarea('conditions', 'Existing conditions', form.get('conditions', mb.conditions), 2) }}</div>
+          <div class="col-md-6">{{ textarea('medications', 'Current medicines', form.get('medications', mb.current_medications), 2) }}</div>
+          <div class="col-md-6">{{ textarea('allergies', 'Allergies', form.get('allergies', mb.allergies), 2) }}</div>
+          <div class="col-md-6">{{ textarea('history', 'Relevant history', form.get('history', mb.medical_history), 2, maxlength=3000) }}</div></div>
+      </details>
+      <div id="assessError" class="alert alert-danger d-none" role="alert"></div>
+      <button class="btn btn-primary" type="submit" id="assessBtn"><i class="bi bi-clipboard2-pulse"></i> Assess my symptoms</button>
+    </form>
+  </div>
+</div>
+{{ disclaimer("This tool provides preliminary information only. It is not a diagnosis, never recommends medicines or doses, and must not delay emergency care.") }}
+{% endblock %}
+{% block scripts %}
+<script src="{{ asset('js/symptoms.js') }}" defer></script>
+<script src="{{ asset('js/symptom_chat.js') }}" defer></script>
+{% endblock %}

@@ -1,0 +1,17 @@
+.git
+.venv
+venv
+__pycache__/
+*.pyc
+.pytest_cache/
+.env
+.env.*
+!.env.example
+private_uploads/*
+!private_uploads/.gitkeep
+tests/
+# The 140 MB dataset is an import source only (already imported into the database);
+# keep it out of the image. Run `flask --app run import-symptom-dataset` from a dev machine.
+app/data/datasets/*.csv
+.commandcode
+*.log

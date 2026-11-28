@@ -1,0 +1,27 @@
+{% extends "layout.html" %}
+{% from "partials/macros.html" import csrf, field, textarea %}
+{% block title %}{{ 'Edit' if doctor else 'Add' }} doctor{% endblock %}
+{% macro val(name, current) %}{{ form.get(name, '') if form and form|length else (current if current is not none else '') }}{% endmacro %}
+{% block content %}
+<a class="small" href="{{ url_for('admin.doctors') }}"><i class="bi bi-arrow-left"></i> Doctors</a>
+<h1 class="page-title mt-2">{{ 'Edit doctor' if doctor else 'Add doctor' }}</h1>
+{% if doctor and doctor.is_sample %}<div class="alert alert-warning small">This is fictional <b>sample data</b>.</div>{% endif %}
+<form method="post" class="card" novalidate><div class="card-body row g-3">{{ csrf() }}
+  <div class="col-md-6">{{ field('full_name', 'Full name', val('full_name', doctor.name if doctor else ''), error=errors.full_name, required=True) }}</div>
+  <div class="col-md-6">{{ field('phone', 'Phone', val('phone', doctor.user.phone if doctor else ''), type='tel', error=errors.phone, required=True) }}</div>
+  {% if not doctor %}
+  <div class="col-md-6">{{ field('email', 'Login email', val('email', ''), type='email', error=errors.email, required=True) }}</div>
+  <div class="col-md-6">{{ field('password', 'Temporary password', type='password', error=errors.password, required=True, autocomplete='new-password', help='Share it securely; the doctor can change it in Settings.') }}</div>
+  {% else %}<div class="col-12"><div class="small text-muted">Login email: {{ doctor.user.email }}</div></div>{% endif %}
+  <div class="col-md-6"><label class="form-label" for="f-spec">Specialization *</label><select class="form-select {{ 'is-invalid' if errors.specialization_id }}" id="f-spec" name="specialization_id" required>
+    <option value="">Choose…</option>{% for s in specializations %}<option value="{{ s.id }}" {% if val('specialization_id', doctor.specialization_id if doctor else '')|string|trim == s.id|string %}selected{% endif %}>{{ s.name }}</option>{% endfor %}</select>
+    {% if errors.specialization_id %}<div class="invalid-feedback">{{ errors.specialization_id }}</div>{% endif %}</div>
+  <div class="col-md-6">{{ field('qualifications', 'Qualifications', val('qualifications', doctor.qualifications if doctor else '')) }}</div>
+  <div class="col-md-3">{{ field('experience_years', 'Experience (years)', val('experience_years', doctor.experience_years if doctor else 0), type='number', error=errors.experience_years, required=True, attrs='min="0" max="80"') }}</div>
+  <div class="col-md-3">{{ field('consultation_fee', 'Fee (₹)', val('consultation_fee', ('%g'|format(doctor.consultation_fee|float)) if doctor else 0), type='number', error=errors.consultation_fee, required=True, attrs='min="0" step="1"') }}</div>
+  <div class="col-md-6">{{ field('location', 'Location', val('location', doctor.location if doctor else '')) }}</div>
+  <div class="col-12">{{ textarea('bio', 'Short description', val('bio', doctor.bio if doctor else ''), rows=3) }}</div>
+  <div class="col-12"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="is_listed" name="is_listed" value="1" {% if (form and form|length and form.get('is_listed')) or (not (form and form|length) and (not doctor or doctor.is_listed)) %}checked{% endif %}><label class="form-check-label" for="is_listed">Listed in the public directory</label></div></div>
+  <div class="col-12"><button class="btn btn-primary" type="submit">Save doctor</button> <a class="btn btn-light" href="{{ url_for('admin.doctors') }}">Cancel</a></div>
+</div></form>
+{% endblock %}

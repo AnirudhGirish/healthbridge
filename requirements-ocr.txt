@@ -1,0 +1,7 @@
+# Local OCR engine for scanned PDFs and photos (needs the Tesseract binary on the machine).
+# Installed by the Dockerfile (Railway) and for local development. Not available on Vercel,
+# where scanned pages are read by Gemini vision instead.
+-r requirements.txt
+pytesseract>=0.3.10
+opencv-python-headless>=4.8
+numpy>=1.26

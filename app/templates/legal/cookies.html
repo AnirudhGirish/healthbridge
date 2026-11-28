@@ -1,0 +1,23 @@
+{% extends "legal/_doc.html" %}
+{% block title %}Cookie Policy{% endblock %}
+{% block toc %}<a href="#cookies">Cookies we set</a><a href="#storage">Browser storage</a><a href="#none">What we don't use</a><a href="#choices">Your choices</a>{% endblock %}
+{% block doc %}
+<h1>Cookie Policy</h1>
+<p class="updated">Last updated {{ legal_updated }}</p>
+<p>HealthBridge only uses cookies that are strictly necessary to sign you in and keep your account secure. Because they are essential, the site cannot work without them, and they are never used for tracking or advertising.</p>
+<h2 id="cookies">Cookies we set</h2>
+<table><thead><tr><th>Name</th><th>Purpose</th><th>Lasts</th></tr></thead><tbody>
+<tr><td><code>session</code></td><td>Keeps you signed in and holds the security token that protects every form from cross-site request forgery. Secure, HttpOnly, SameSite=Lax.</td><td>Until you close the browser or sign out (at most 12 hours)</td></tr>
+<tr><td><code>remember_token</code></td><td>Only if you tick “Keep me signed in”. Signs you back in on this device. Secure, HttpOnly, SameSite=Lax.</td><td>30 days, or until you sign out</td></tr></tbody></table>
+<h2 id="storage">Browser storage</h2>
+<p>These small settings stay in your browser's local storage and are never sent to our servers:</p>
+<table><thead><tr><th>Key</th><th>Purpose</th></tr></thead><tbody>
+<tr><td><code>hb-consent</code></td><td>Remembers that you saw the cookie notice, so it is not shown again.</td></tr>
+<tr><td><code>hb-voice-sos</code></td><td>Remembers whether you turned voice SOS on, on this device.</td></tr></tbody></table>
+<p>No medical information is ever stored in your browser.</p>
+<h2 id="none">What we don't use</h2>
+<p>No analytics, advertising, social media or third-party cookies. All fonts, scripts and styles are served from HealthBridge itself, so no other website learns that you visited.</p>
+<h2 id="choices">Your choices</h2>
+<p>You can delete cookies in your browser settings at any time; you will then be signed out. Blocking the <code>session</code> cookie stops you from signing in.</p>
+<p><button type="button" class="btn btn-outline-secondary" data-cookie-settings>Show the cookie notice again</button></p>
+{% endblock %}
