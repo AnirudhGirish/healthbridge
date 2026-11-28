@@ -87,8 +87,8 @@ def create_app(config_name=None):
         os.makedirs(app.config["UPLOAD_FOLDER"], exist_ok=True)
     if app.config.get("TRUST_PROXY"):
         from werkzeug.middleware.proxy_fix import ProxyFix
-        hops = app.config.get("TRUST_PROXY_HOPS", 1)
-        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=hops, x_proto=hops, x_host=hops)
+        # client IP: X-Forwarded-For gains one entry per proxy; scheme and host are set once by the edge
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=app.config.get("TRUST_PROXY_HOPS", 1), x_proto=1, x_host=1)
 
     db.init_app(app)
     from .extensions import compress

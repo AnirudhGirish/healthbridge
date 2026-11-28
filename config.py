@@ -50,7 +50,10 @@ class Config:
     # "auto" (default): trust when running on a platform whose edge proxy every request passes through
     # (Railway, Vercel, Render); "true"/"false" force it. Number of proxy hops: TRUST_PROXY_HOPS (default 1).
     TRUST_PROXY = _trust_proxy()
-    TRUST_PROXY_HOPS = max(1, int(os.environ.get("TRUST_PROXY_HOPS", "1") or 1))
+    # Railway puts two proxies in front of the app (X-Forwarded-For: "<client>, <Railway edge>"), so the
+    # client is two entries from the end; measured on the live deployment. Fewer entries than hops makes
+    # Werkzeug keep the proxy's own address, so a larger value can never let a client spoof its IP.
+    TRUST_PROXY_HOPS = max(1, int(os.environ.get("TRUST_PROXY_HOPS") or (2 if os.environ.get("RAILWAY_ENVIRONMENT") else 1)))
 
     # Live medical reference retrieval (MedlinePlus, US National Library of Medicine - free, no key)
     MEDLINEPLUS_ENABLED = _bool("MEDLINEPLUS_ENABLED", True)

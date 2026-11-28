@@ -339,3 +339,31 @@ def test_production_metadata_always_uses_https(app, client):
     app.config["FORCE_HTTPS"] = True
     body = client.get("/.well-known/security.txt", base_url="https://site.example").data
     assert b"Policy: https://" in body
+
+
+
+def test_railway_two_proxy_chain_gives_real_client_and_blocks_spoofing(app, patient):
+    """Mirrors the live Railway deployment: X-Forwarded-For = "<client>, <edge>"."""
+    from werkzeug.middleware.proxy_fix import ProxyFix
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=2, x_proto=1, x_host=1)
+    c = app.test_client()
+    base = {"X-Forwarded-Proto": "https", "X-Forwarded-Host": "healthbridge.example"}
+    c.post("/login", data={"email": patient.email, "password": "x"}, environ_base={"REMOTE_ADDR": "100.64.0.18"},
+           headers={**base, "X-Forwarded-For": "49.37.160.241, 152.233.15.123"})
+    c.post("/login", data={"email": patient.email, "password": "x"}, environ_base={"REMOTE_ADDR": "100.64.0.18"},
+           headers={**base, "X-Forwarded-For": "6.6.6.6, 49.37.160.241, 152.233.15.123"})          # forged first entry
+    ips = [a.ip_address for a in AuditLog.query.filter_by(action="auth.login_failed").order_by(AuditLog.id)]
+    assert ips == ["49.37.160.241", "49.37.160.241"]
+
+
+def test_railway_defaults_to_two_hops(monkeypatch):
+    import importlib
+    import config
+    monkeypatch.setenv("RAILWAY_ENVIRONMENT", "production")
+    monkeypatch.delenv("TRUST_PROXY_HOPS", raising=False)
+    importlib.reload(config)
+    try:
+        assert config.Config.TRUST_PROXY is True and config.Config.TRUST_PROXY_HOPS == 2
+    finally:
+        monkeypatch.delenv("RAILWAY_ENVIRONMENT", raising=False)
+        importlib.reload(config)
