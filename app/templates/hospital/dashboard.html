@@ -1,14 +1,22 @@
 {% extends "layout.html" %}
 {% from "partials/macros.html" import empty, status_badge %}
-{% block title %}Hospital Dashboard{% endblock %}
+{% block title %}Emergency requests{% endblock %}
 {% block content %}
-<h1 class="page-title">{{ current_user.hospital_profile.hospital_name if current_user.hospital_profile else 'Hospital' }} Dashboard</h1>
-<p class="page-sub">Incoming SOS alerts are shared with active hospital accounts. A hospital must accept an alert before patient and medical details are revealed.</p>
-<div class="alert alert-warning"><b>Emergency service limitation:</b> HealthBridge records and routes in-app alerts only. It does not dispatch ambulances or contact emergency services.</div>
-<h2 class="h5 mt-4 mb-3">New SOS alerts</h2>
-{% for e in incoming %}<div class="card mb-3 border-danger"><div class="card-body"><div class="d-flex flex-wrap justify-content-between gap-2"><div><b>Emergency request #{{ e.id }}</b><div class="small text-muted">Received {{ e.created_at|dt }}</div></div>{{ status_badge(e.status) }}</div><div class="mt-3"><b>Location:</b> {{ e.location_text }}{% if e.map_url %} · <a href="{{ e.map_url }}" target="_blank" rel="noopener">Open map</a>{% endif %}</div>{% if e.message %}<p class="mb-2 mt-2"><b>Message:</b> {{ e.message }}</p>{% endif %}<a class="btn btn-outline-danger btn-sm mt-2" href="{{ url_for('hospital_portal.detail', request_id=e.id) }}">Review alert</a></div></div>
-{% else %}<div class="card"><div class="card-body">{{ empty('bi-shield-check', 'There are no new SOS alerts right now.') }}</div></div>{% endfor %}
-<h2 class="h5 mt-4 mb-3">Requests handled by this hospital</h2>
-{% for e in assigned %}<div class="card mb-2"><div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-2"><div><b>Request #{{ e.id }}</b><div class="small text-muted">{{ e.user.full_name }} · {{ e.created_at|dt }}</div></div>{{ status_badge(e.status) }}<a class="btn btn-sm btn-outline-primary" href="{{ url_for('hospital_portal.detail', request_id=e.id) }}">Open</a></div></div>
-{% else %}<div class="card"><div class="card-body">{{ empty('bi-clipboard2-check', 'No requests have been accepted by this hospital.') }}</div></div>{% endfor %}
+<div class="page-head"><div><h1 class="page-title">{{ current_user.hospital_profile.hospital_name if current_user.hospital_profile else 'Hospital' }}</h1>
+  <p class="page-sub">SOS requests go to the nearest hospital first. Accept one to see the patient's details and location. HealthBridge does not dispatch ambulances.</p></div></div>
+{% if current_user.hospital_profile and not current_user.hospital_profile.has_location %}
+<div class="alert alert-warning">Your hospital's location is not set, so SOS requests reach you only after nearer hospitals. Ask the HealthBridge administrator to add it.</div>{% endif %}
+<h2 class="h5 mb-3">Waiting for a hospital <span class="badge {{ 'risk-Urgent' if incoming else 'badge-soft' }}">{{ incoming|length }}</span></h2>
+{% for e in incoming %}{% set km = distance_for(e, current_user.id) %}
+<a class="card mb-3 border-danger text-decoration-none text-reset" href="{{ url_for('hospital_portal.detail', request_id=e.id) }}"><div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
+  <div><div class="fw-bold">SOS #{{ e.id }}{% if km is not none %} – {{ km }} km away{% endif %}</div>
+    <div class="small text-muted">Received {{ e.created_at|dt }}{% if e.routing and e.routing[0].hospital_id != current_user.id %}. Nearer hospitals have not accepted yet.{% endif %}</div>
+    {% if e.message %}<div class="small mt-1">“{{ e.message|truncate(120) }}”</div>{% endif %}</div>
+  <span class="btn btn-danger btn-sm">Review and accept</span></div></a>
+{% else %}<div class="mb-4">{{ empty('bi-shield-check', 'No SOS requests are waiting for your hospital right now.') }}</div>{% endfor %}
+<h2 class="h5 mt-4 mb-3">Accepted by your hospital</h2>
+<div class="card"><div class="card-body py-1">
+{% for e in assigned %}<a class="timeline-item" href="{{ url_for('hospital_portal.detail', request_id=e.id) }}"><div class="flex-grow-1"><div class="fw-bold">SOS #{{ e.id }}, {{ e.user.full_name }}</div><div class="small text-muted">{{ e.created_at|dt }}</div></div>{{ status_badge(e.status) }}</a>
+{% else %}<div class="py-3">{{ empty('bi-clipboard2-check', 'Requests you accept will be listed here.') }}</div>{% endfor %}
+</div></div>
 {% endblock %}

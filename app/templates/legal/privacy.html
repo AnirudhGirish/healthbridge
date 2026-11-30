@@ -33,7 +33,7 @@
 <h2 id="sharing">4. Who can see your information</h2>
 <ul><li><b>You.</b> All of it.</li>
 <li><b>Doctors you book</b> see your name, the reason you gave and, if you allow it in Settings, your phone number. They do not see your reports or history.</li>
-<li><b>Hospitals registered on HealthBridge</b> see that an SOS is waiting without your health details. After a hospital accepts it, that hospital sees your location, message and the emergency details you allowed to be shared (Settings, Privacy).</li>
+<li><b>Hospitals registered on HealthBridge</b>: an SOS with a GPS location goes to the nearest hospital first, and to the next nearest ones only if it has not been accepted in time (without GPS, to every hospital). An alerted hospital sees how far away you are and your message, but not your health details. After a hospital accepts it, that hospital sees your location and the emergency details you allowed to be shared (Settings, Privacy), and you see the hospital's phone number.</li>
 <li><b>HealthBridge administrators</b> can see account lists, appointments and emergency requests to run the service and respond to emergencies. Every view of emergency data is logged.</li>
 <li><b>Authorities</b>, only where the law requires it.</li></ul>
 
@@ -42,6 +42,7 @@
 <tr><td>Supabase</td><td>Database and private file storage</td><td>All stored records and uploaded files, encrypted in transit and at rest. Hosted in the AWS Mumbai (ap-south-1) region.</td></tr>
 <tr><td>Our hosting provider (Railway or Vercel)</td><td>Runs the application</td><td>Requests as they pass through the application. Nothing is stored there.</td></tr>
 <tr><td>Google (Gemini API)</td><td>AI features</td><td>See section 6.</td></tr>
+<tr><td>OpenStreetMap (Nominatim)</td><td>Finding hospitals on the map</td><td>Only a hospital's own address, when an administrator adds or updates a hospital. Patient locations are never sent: distances to hospitals are calculated inside HealthBridge.</td></tr>
 <tr><td>U.S. National Library of Medicine (MedlinePlus)</td><td>Reference links for symptoms</td><td>Short medical terms such as “fever”. Never your description, name or any identifier.</td></tr>
 <tr><td>Your browser's speech service</td><td>Voice SOS</td><td>In Chrome and Edge, audio heard while voice SOS is on is processed by the browser maker's speech service (Google or Microsoft). HealthBridge itself never receives or stores audio.</td></tr>
 {% if mail_configured %}<tr><td>Our email provider</td><td>Password resets and reminders</td><td>Your email address and the message.</td></tr>{% endif %}

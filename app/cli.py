@@ -282,3 +282,31 @@ def register_cli(app):
         if not ok:
             raise SystemExit(1)
 
+    @app.cli.command("locate-hospitals")
+    @click.option("--all", "redo", is_flag=True, help="Look up every hospital again, not only those without a location.")
+    def locate_hospitals_cmd(redo):
+        """Look up map positions for hospitals from their addresses (OpenStreetMap)."""
+        from .models import HospitalProfile
+        from .services import hospital_locator as loc
+        found = missing = 0
+        for p in HospitalProfile.query.order_by(HospitalProfile.id):
+            if p.has_location and not redo:
+                click.echo(f"  kept      {p.hospital_name}: {float(p.latitude):.6f}, {float(p.longitude):.6f}")
+                continue
+            hit = loc.geocode(p.address, p.hospital_name)
+            if hit:
+                loc.set_location(p, hit["lat"], hit["lon"], hit["label"], "geocoded")
+                found += 1
+                click.echo(f"  found     {p.hospital_name}: {hit['lat']}, {hit['lon']}  ({hit['label'][:80]})")
+            else:
+                missing += 1
+                click.echo(f"  NOT FOUND {p.hospital_name} ({p.address}) - enter its coordinates in Admin > Hospitals")
+            db.session.commit()
+        click.echo(f"Done: {found} located, {missing} need coordinates entered by hand.")
+
+    @app.cli.command("escalate-sos")
+    def escalate_sos_cmd():
+        """Alert the next nearest hospital for SOS requests nobody accepted in time (optional cron job)."""
+        from .services import emergency_service
+        click.echo(f"Escalated {emergency_service.refresh_open_requests()} request(s).")
+

@@ -4,6 +4,7 @@ from flask_login import current_user
 from ..extensions import db, limiter
 from ..models import EmergencyRequest
 from ..services import emergency_service as svc
+from ..services import hospital_locator
 from ..services.audit_service import audit
 from ..utils.decorators import patient_required
 from ..utils.timeutil import get_owned
@@ -58,7 +59,35 @@ def create():
 @bp.route("/<int:request_id>")
 @patient_required
 def detail(request_id):
-    return render_template("emergency/detail.html", e=get_owned(EmergencyRequest, request_id))
+    req = get_owned(EmergencyRequest, request_id)
+    if svc.refresh_escalation(req):
+        db.session.commit()
+    return render_template("emergency/detail.html", e=req, info=svc.status_payload(req))
+
+
+@bp.route("/<int:request_id>/status")
+@patient_required
+@limiter.limit("120 per minute")
+def status(request_id):
+    """Live status for the request page: escalates to the next nearest hospital when due."""
+    req = get_owned(EmergencyRequest, request_id)
+    if svc.refresh_escalation(req):
+        db.session.commit()
+    return jsonify(ok=True, **svc.status_payload(req))
+
+
+@bp.route("/api/nearby")
+@patient_required
+@limiter.limit("60 per minute")
+def nearby():
+    """Nearest hospitals to a position (computed in the app; the position is not stored or sent anywhere)."""
+    try:
+        lat, lon = float(request.args.get("lat", "")), float(request.args.get("lon", ""))
+    except ValueError:
+        return jsonify(ok=False, error="A valid location is required."), 400
+    if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+        return jsonify(ok=False, error="A valid location is required."), 400
+    return jsonify(ok=True, hospitals=hospital_locator.nearest(lat, lon, limit=3))
 
 
 @bp.route("/<int:request_id>/cancel", methods=["POST"])

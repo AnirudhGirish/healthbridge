@@ -133,14 +133,49 @@
     else { setPref(true); startListening(); }
   }
 
-  // ---------------------------------------------------------------- location
+  // ---------------------------------------------------------------- location + nearest hospitals
+  let nearestHospital = null;
+  function esc(t) { const d = document.createElement("div"); d.textContent = t == null ? "" : String(t); return d.innerHTML; }
+  async function loadNearest() {
+    const card = document.getElementById("nearestCard");
+    if (!coords) return;
+    const url = (card ? card.dataset.nearbyUrl : "/emergency/api/nearby") + `?lat=${coords.latitude}&lon=${coords.longitude}`;
+    const res = await hbFetch(url);
+    if (!res || !res.ok) return;
+    nearestHospital = res.hospitals[0] || null;
+    if (overlay && !overlay.hidden && nearestHospital && countdown) {
+      const t = document.getElementById("sosOverlayTarget");
+      if (t) t.textContent = `Sending to ${nearestHospital.name}, ${nearestHospital.distance_km} km away.`;
+    }
+    const under = document.getElementById("sosNearest");
+    if (under) under.textContent = nearestHospital
+      ? `Goes first to ${nearestHospital.name}, ${nearestHospital.distance_km} km away`
+      : "";
+    if (!card) return;
+    const list = document.getElementById("nearestList"), btn = document.getElementById("nearestBtn");
+    if (btn) btn.hidden = true;
+    if (!res.hospitals.length) {
+      list.innerHTML = '<li class="text-muted small">No hospital locations are set up yet, so your SOS will go to every hospital on HealthBridge.</li>';
+      return;
+    }
+    list.innerHTML = res.hospitals.map((h, i) => `
+      <li class="d-flex gap-2 py-2 ${i ? "border-top" : ""}">
+        <span class="badge ${i ? "badge-soft" : "risk-Urgent"} align-self-start">${i ? i + 1 : "Nearest"}</span>
+        <div class="flex-grow-1"><div class="fw-bold">${esc(h.name)}</div>
+          <div class="small text-muted">${esc(h.distance_km)} km away${h.address ? ", " + esc(h.address) : ""}</div>
+          <div class="small d-flex gap-3 mt-1">${h.phone ? `<a href="tel:${esc(String(h.phone).replace(/\s/g, ""))}"><i class="bi bi-telephone" aria-hidden="true"></i> ${esc(h.phone)}</a>` : ""}
+            ${h.directions_url ? `<a href="${esc(h.directions_url)}" target="_blank" rel="noopener"><i class="bi bi-sign-turn-right" aria-hidden="true"></i> Directions</a>` : ""}</div></div>
+      </li>`).join("");
+  }
   function locate() {
     if (!navigator.geolocation) return;
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         coords = { latitude: pos.coords.latitude, longitude: pos.coords.longitude, accuracy: pos.coords.accuracy };
         const el = document.getElementById("locStatus");
-        if (el) el.textContent = `Location ready (accurate to about ${Math.round(pos.coords.accuracy)} m).`;
+        const acc = Math.round(pos.coords.accuracy || 0);
+        if (el) el.textContent = acc >= 1 ? `Location ready (accurate to about ${acc} m).` : "Location ready.";
+        loadNearest();
       },
       () => {
         const el = document.getElementById("locStatus");
@@ -167,6 +202,10 @@
     overlayText.textContent = source === "voice"
       ? `We heard “${(heard || "").slice(0, 60)}”. Your location and emergency details will be sent to hospitals in ${seconds} seconds. Say “cancel” or press Cancel to stop.`
       : `Your location and emergency details will be sent to hospitals in ${seconds} seconds. Press Cancel if you pressed SOS by mistake.`;
+    const target = document.getElementById("sosOverlayTarget");
+    if (target) target.textContent = nearestHospital
+      ? `Sending to ${nearestHospital.name}, ${nearestHospital.distance_km} km away.`
+      : "Finding the nearest hospital…";
     cancelBtn.focus();
     if (source === "voice") speak(`Sending an emergency alert in ${seconds} seconds. Say cancel to stop.`);
     if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
@@ -242,6 +281,7 @@
     });
     document.getElementById("voiceToggle")?.addEventListener("click", toggleVoice);
     document.querySelectorAll("[data-sos-trigger]").forEach((b) => b.addEventListener("click", () => trigger("button", BUTTON_SECONDS)));
+    document.getElementById("nearestBtn")?.addEventListener("click", locate);
     if (!SR) { render("unsupported"); return; }
     render("off");
     if (pref()) startListening();   // resumes automatically on every page once turned on

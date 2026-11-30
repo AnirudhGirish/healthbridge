@@ -72,43 +72,104 @@ def hospitals():
     return render_template("admin/hospitals.html", hospitals=accounts)
 
 
-@bp.route("/hospitals/new", methods=["GET", "POST"])
-@admin_required
-def hospital_new():
+def _location_from_form(f, profile, address, name, errors):
+    """Apply the location part of the hospital form. Manual coordinates win; otherwise the address is
+    looked up when it changed or no position is known yet."""
+    from ..services import hospital_locator as loc
+    lat_raw, lon_raw = (f.get("latitude") or "").strip(), (f.get("longitude") or "").strip()
+    if lat_raw or lon_raw:
+        lat, lat_err = parse_number(lat_raw, -90, 90)
+        lon, lon_err = parse_number(lon_raw, -180, 180)
+        if lat_err or lon_err or lat is None or lon is None or not loc.valid_coordinates(lat, lon):
+            errors["location"] = "Enter both latitude and longitude as decimal degrees, e.g. 15.418347 and 75.048771."
+            return None
+        unchanged = profile.has_location and abs(float(profile.latitude) - lat) < 1e-6 and abs(float(profile.longitude) - lon) < 1e-6
+        if not unchanged:
+            loc.set_location(profile, lat, lon, "Entered by an administrator", "manual")
+        return "kept" if unchanged else "manual"
+    if f.get("lookup") or not profile.has_location or profile.address != address:
+        hit = loc.geocode(address, name)
+        if hit:
+            loc.set_location(profile, hit["lat"], hit["lon"], hit["label"], "geocoded")
+            return "geocoded"
+        loc.set_location(profile)
+        return "not_found"
+    return "kept"
+
+
+def _hospital_form(user=None):
+    existing = user          # None when adding a hospital
     errors = {}
-    form = request.form if request.method == "POST" else {}
+    profile = user.hospital_profile if user else None
+    form = request.form if request.method == "POST" else ({
+        "hospital_name": profile.hospital_name if profile else "", "contact_name": user.full_name,
+        "email": user.email, "phone": user.phone, "address": profile.address if profile else "",
+        "latitude": f"{float(profile.latitude):.6f}" if profile and profile.has_location else "",
+        "longitude": f"{float(profile.longitude):.6f}" if profile and profile.has_location else ""} if user else {})
     if request.method == "POST":
         name = clean(request.form.get("hospital_name"), 160)
         contact = clean(request.form.get("contact_name"), 120)
-        email = valid_email(clean(request.form.get("email"), 190))
+        email = valid_email(clean(request.form.get("email"), 190)) if user is None else user.email
         phone = clean(request.form.get("phone"), 20)
         address = clean(request.form.get("address"), 400)
         password = request.form.get("password", "")
         if len(name) < 2: errors["hospital_name"] = "Enter the hospital name."
         if len(contact) < 2: errors["contact_name"] = "Enter a contact person's name."
-        if not email: errors["email"] = "Enter a valid email address."
-        elif User.query.filter_by(email=email).first(): errors["email"] = "This email is already registered."
+        if user is None:
+            if not email: errors["email"] = "Enter a valid email address."
+            elif User.query.filter_by(email=email).first(): errors["email"] = "This email is already registered."
+            problems = password_problems(password)
+            if problems: errors["password"] = "Password needs " + ", ".join(problems) + "."
         if not valid_phone(phone): errors["phone"] = "Enter a valid contact number."
         if len(address) < 5: errors["address"] = "Enter the hospital address."
-        problems = password_problems(password)
-        if problems: errors["password"] = "Password needs " + ", ".join(problems) + "."
         if not errors:
-            user = User(full_name=contact, email=email, phone=phone, role="hospital", is_active=True)
-            user.set_password(password)
-            user.ensure_related()
-            user.hospital_profile = HospitalProfile(hospital_name=name, address=address)
-            db.session.add(user)
-            try:
-                db.session.flush()
-                audit("admin.hospital_create", "User", user.id)
-                db.session.commit()
-            except IntegrityError:
-                db.session.rollback()
-                errors["email"] = "This email is already registered."
-            else:
-                flash("Hospital account created. Share the login details securely with the hospital.", "success")
-                return redirect(url_for("admin.hospitals"))
-    return render_template("admin/hospital_form.html", errors=errors, form=form), (400 if errors else 200)
+            if user is None:
+                user = User(full_name=contact, email=email, phone=phone, role="hospital", is_active=True)
+                user.set_password(password)
+                user.ensure_related()
+                user.hospital_profile = HospitalProfile(hospital_name=name, address="")
+                db.session.add(user)
+            profile = user.hospital_profile or HospitalProfile(hospital_name=name, address=address)
+            user.hospital_profile = profile
+            outcome = _location_from_form(request.form, profile, address, name, errors)
+            if not errors:
+                user.full_name, user.phone = contact, phone
+                profile.hospital_name, profile.address = name, address
+                try:
+                    db.session.flush()
+                    audit("admin.hospital_save", "User", user.id, f"location={outcome}")
+                    db.session.commit()
+                except IntegrityError:
+                    db.session.rollback()
+                    errors["email"] = "This email is already registered."
+                else:
+                    if outcome == "not_found":
+                        flash("Hospital saved, but its address could not be found on the map. Enter its latitude and "
+                              "longitude so SOS requests can be routed to it by distance - until then it is alerted last.",
+                              "warning")
+                    elif outcome in ("geocoded", "manual"):
+                        flash("Hospital saved with its map location. Check that the location shown is correct.", "success")
+                    else:
+                        flash("Hospital saved.", "success")
+                    return redirect(url_for("admin.hospital_edit", user_id=user.id))
+            db.session.rollback()
+    return render_template("admin/hospital_form.html", errors=errors, form=form, hospital=existing,
+                           profile=existing.hospital_profile if existing else None), (400 if errors else 200)
+
+
+@bp.route("/hospitals/new", methods=["GET", "POST"])
+@admin_required
+def hospital_new():
+    return _hospital_form()
+
+
+@bp.route("/hospitals/<int:user_id>", methods=["GET", "POST"])
+@admin_required
+def hospital_edit(user_id):
+    user = db.session.get(User, user_id)
+    if user is None or user.role != "hospital":
+        abort(404)
+    return _hospital_form(user)
 
 
 # ----------------------------------------------------------------- doctors
@@ -252,6 +313,8 @@ def appointment_status(appointment_id):
 @bp.route("/emergencies")
 @admin_required
 def emergencies():
+    from ..services import emergency_service
+    emergency_service.refresh_open_requests()
     status = request.args.get("status", "")
     query = EmergencyRequest.query
     if status in EMERGENCY_STATUSES:

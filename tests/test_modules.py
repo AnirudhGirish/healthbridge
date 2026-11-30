@@ -115,7 +115,9 @@ def test_history_shows_only_own_records_and_filters(app, pclient, patient, patie
     c2.post("/health/add", data=dict(M, notes="SECRET-OTHER", weight="99"))
     page = pclient.get("/history/").data
     SYM, HM = "Symptom assessment \u2013".encode(), b'fw-semibold">Health measurement<'
-    assert SYM in page and HM in page and b"99" not in page and b"SECRET-OTHER" not in page
+    # the other patient's reading ("Weight 99 kg") must not appear - checked as text, not a bare "99",
+    # which can legitimately occur inside cache-busting asset hashes
+    assert SYM in page and HM in page and b"Weight 99 kg" not in page and b"SECRET-OTHER" not in page
     only = pclient.get("/history/?type=measurement").data
     assert HM in only and SYM not in only
     assert b"Weight 70.2" in pclient.get("/history/?q=70.2").data
@@ -147,7 +149,8 @@ def test_sos_with_gps_location_and_admin_visibility(app, pclient, patient, admin
     assert e.status == "open" and e.location_source == "gps" and float(e.latitude) == 12.9716 and e.created_at
     assert e.info_snapshot["blood_group"] == "O+" and e.info_snapshot["emergency_contact"]["name"] == "Mum"
     detail = pclient.get(f"/emergency/{e.id}").data
-    assert b"does not dispatch ambulances" in detail and b"No hospital has accepted it yet" in detail and b"112" in detail
+    # no hospital accounts with locations exist here, so the request goes to every hospital
+    assert b"does not dispatch ambulances" in detail and b"Sent to all hospitals" in detail and b"112" in detail
     assert Notification.query.filter_by(user_id=admin.id, category="emergency").count() == 1
     ac = app.test_client(); login(ac, admin.email)
     page = ac.get("/admin/emergencies").data

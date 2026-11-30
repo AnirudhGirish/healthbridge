@@ -13,6 +13,11 @@
     <div class="col-md-4"><div class="text-muted">Contact</div>{{ s.phone }}<br>Emergency: {% if s.emergency_contact %}{{ s.emergency_contact.name }} {{ s.emergency_contact.phone }}{% else %}—{% endif %}</div>
     <div class="col-md-4"><div class="text-muted">Medical (user-shared)</div>{% if s.medical_shared %}Blood: {{ s.blood_group or '—' }}<br>Allergies: {{ s.allergies or '—' }}<br>Conditions: {{ s.conditions or '—' }}{% else %}Not shared{% endif %}</div>
     {% if e.message %}<div class="col-12"><div class="text-muted">Message</div>{{ e.message }}</div>{% endif %}
+    <div class="col-12"><div class="text-muted">Sent to</div>
+      {% if e.assigned_hospital %}<b>Accepted by {{ e.assigned_hospital.hospital_profile.hospital_name if e.assigned_hospital.hospital_profile else e.assigned_hospital.full_name }}</b>{% if e.routing %}. {% endif %}{% endif %}
+      {% if e.routing %}{% for h in e.routing %}{% if loop.index <= (e.alert_level or 1) %}{{ h.name }}{% if h.distance_km is not none %} ({{ h.distance_km }} km){% endif %}{{ ', ' if not loop.last and loop.index < (e.alert_level or 1) }}{% endif %}{% endfor %}
+        <span class="text-muted">– {{ e.alert_level or 1 }} of {{ e.routing|length }} nearest hospitals alerted</span>
+      {% elif not e.assigned_hospital %}All hospitals{% if e.location_source != 'gps' %} (no GPS location){% endif %}{% endif %}</div>
   </div>
   <form method="post" action="{{ url_for('admin.emergency_update', request_id=e.id) }}" class="row g-2 mt-2 align-items-end">{{ csrf() }}
     <div class="col-md-3"><label class="form-label small">Status</label><select class="form-select form-select-sm" name="status">{% for st in statuses %}<option value="{{ st }}" {% if st == e.status %}selected{% endif %}>{{ st.replace('_',' ')|title }}</option>{% endfor %}</select></div>

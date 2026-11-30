@@ -95,6 +95,7 @@ flask --app run seed-specializations
 flask --app run import-symptom-dataset          # one-time: CSV -> PostgreSQL (idempotent)
 flask --app run init-storage                    # create the private Storage bucket
 flask --app run create-admin                    # prompts for name, e-mail, password
+flask --app run locate-hospitals                # map positions for hospitals (OpenStreetMap), for nearest-hospital SOS
 flask --app run check-deploy                    # readiness report (DB, RLS, storage, OCR, AI, MedlinePlus)
 python run.py                                   # http://127.0.0.1:5050  (not 5000 – that is AirPlay on macOS)
 ```

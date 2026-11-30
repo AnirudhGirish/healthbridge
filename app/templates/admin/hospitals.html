@@ -2,8 +2,17 @@
 {% from "partials/macros.html" import empty %}
 {% block title %}Hospitals{% endblock %}
 {% block content %}
-<div class="d-flex justify-content-between align-items-start flex-wrap gap-2"><div><h1 class="page-title">Hospitals</h1><p class="page-sub">Create and manage hospital login accounts. Only accounts created here can access hospital SOS alerts.</p></div><a class="btn btn-primary" href="{{ url_for('admin.hospital_new') }}"><i class="bi bi-plus-lg"></i> Add hospital</a></div>
-<div class="card"><div class="card-body">{% if hospitals %}<div class="table-responsive"><table class="table table-stack mb-0"><thead><tr><th>Hospital</th><th>Contact person</th><th>Email</th><th>Phone</th><th>Address</th><th>Account</th></tr></thead><tbody>
-{% for h in hospitals %}<tr><td data-label="Hospital"><b>{{ h.hospital_profile.hospital_name if h.hospital_profile else h.full_name }}</b></td><td data-label="Contact person">{{ h.full_name }}</td><td data-label="Email">{{ h.email }}</td><td data-label="Phone">{{ h.phone }}</td><td data-label="Address">{{ h.hospital_profile.address if h.hospital_profile else '—' }}</td><td data-label="Account">{{ 'Active' if h.is_active else 'Deactivated' }}</td></tr>{% endfor %}
-</tbody></table></div>{% else %}{{ empty('bi-hospital', 'No hospital accounts have been created yet.') }}{% endif %}</div></div>
+<div class="page-head"><div><h1 class="page-title">Hospitals</h1><p class="page-sub">Hospital accounts receive SOS requests. A request goes to the nearest hospital first, then the next nearest if nobody accepts within {{ (config.SOS_ESCALATE_SECONDS / 60)|round(1)|replace('.0', '') }} minutes.</p></div>
+  <a class="btn btn-primary" href="{{ url_for('admin.hospital_new') }}"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add hospital</a></div>
+{% set missing = hospitals|selectattr('is_active')|rejectattr('hospital_profile.has_location')|list %}
+{% if missing %}<div class="alert alert-warning"><b>{{ missing|length }} active hospital{{ '' if missing|length == 1 else 's' }} without a location.</b> They can't be matched by distance and are alerted last. Open each one and add its coordinates.</div>{% endif %}
+<div class="card"><div class="card-body">{% if hospitals %}<div class="table-responsive"><table class="table table-stack mb-0"><thead><tr><th>Hospital</th><th>Contact</th><th>Address</th><th>SOS location</th><th>Account</th><th></th></tr></thead><tbody>
+{% for h in hospitals %}{% set p = h.hospital_profile %}<tr>
+  <td data-label="Hospital"><b>{{ p.hospital_name if p else h.full_name }}</b><div class="small text-muted">{{ h.email }}</div></td>
+  <td data-label="Contact">{{ h.full_name }}<div class="small text-muted">{{ h.phone }}</div></td>
+  <td data-label="Address">{{ p.address if p else '—' }}</td>
+  <td data-label="SOS location">{% if p and p.has_location %}<span class="badge status-confirmed">Set</span> <span class="small text-muted">{{ 'from address' if p.location_source == 'geocoded' else 'manual' }}</span>{% else %}<span class="badge text-bg-warning">Missing</span>{% endif %}</td>
+  <td data-label="Account">{{ 'Active' if h.is_active else 'Deactivated' }}</td>
+  <td class="text-end"><a class="btn btn-sm btn-outline-primary" href="{{ url_for('admin.hospital_edit', user_id=h.id) }}">Edit</a></td></tr>{% endfor %}
+</tbody></table></div>{% else %}{{ empty('bi-hospital', 'No hospital accounts yet. Add one so SOS requests have somewhere to go.') }}{% endif %}</div></div>
 {% endblock %}

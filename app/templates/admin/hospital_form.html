@@ -1,15 +1,45 @@
 {% extends "layout.html" %}
 {% from "partials/macros.html" import csrf %}
-{% block title %}Add hospital{% endblock %}
+{% block title %}{{ 'Edit hospital' if hospital else 'Add hospital' }}{% endblock %}
+{% macro input(name, label, type='text', maxlength=None, help=None, attrs='') %}
+<label class="form-label" for="h-{{ name }}">{{ label }}</label>
+<input class="form-control{% if errors.get(name) %} is-invalid{% endif %}" id="h-{{ name }}" type="{{ type }}" name="{{ name }}" value="{{ form.get(name, '') }}" {% if maxlength %}maxlength="{{ maxlength }}"{% endif %} {{ attrs|safe }}>
+{% if errors.get(name) %}<div class="invalid-feedback">{{ errors[name] }}</div>{% elif help %}<div class="form-text">{{ help }}</div>{% endif %}
+{% endmacro %}
 {% block content %}
-<h1 class="page-title">Create hospital account</h1><p class="page-sub">The hospital will use these credentials to sign in. Share the temporary password securely.</p>
-<div class="card"><div class="card-body"><form method="post" class="row g-3">{{ csrf() }}
-<div class="col-md-6"><label class="form-label">Hospital name</label><input class="form-control{% if errors.hospital_name %} is-invalid{% endif %}" name="hospital_name" maxlength="160" value="{{ form.get('hospital_name','') }}" required>{% if errors.hospital_name %}<div class="invalid-feedback">{{ errors.hospital_name }}</div>{% endif %}</div>
-<div class="col-md-6"><label class="form-label">Contact person's name</label><input class="form-control{% if errors.contact_name %} is-invalid{% endif %}" name="contact_name" maxlength="120" value="{{ form.get('contact_name','') }}" required>{% if errors.contact_name %}<div class="invalid-feedback">{{ errors.contact_name }}</div>{% endif %}</div>
-<div class="col-md-6"><label class="form-label">Login email</label><input class="form-control{% if errors.email %} is-invalid{% endif %}" type="email" name="email" value="{{ form.get('email','') }}" required>{% if errors.email %}<div class="invalid-feedback">{{ errors.email }}</div>{% endif %}</div>
-<div class="col-md-6"><label class="form-label">Contact phone</label><input class="form-control{% if errors.phone %} is-invalid{% endif %}" name="phone" maxlength="20" value="{{ form.get('phone','') }}" required>{% if errors.phone %}<div class="invalid-feedback">{{ errors.phone }}</div>{% endif %}</div>
-<div class="col-12"><label class="form-label">Hospital address</label><textarea class="form-control{% if errors.address %} is-invalid{% endif %}" name="address" rows="2" maxlength="400" required>{{ form.get('address','') }}</textarea>{% if errors.address %}<div class="invalid-feedback">{{ errors.address }}</div>{% endif %}</div>
-<div class="col-md-6"><label class="form-label">Initial password</label><input class="form-control{% if errors.password %} is-invalid{% endif %}" type="password" name="password" autocomplete="new-password" required>{% if errors.password %}<div class="invalid-feedback">{{ errors.password }}</div>{% else %}<div class="form-text">Use a strong password and share it privately.</div>{% endif %}</div>
-<div class="col-12 d-flex gap-2"><button class="btn btn-primary" type="submit">Create hospital account</button><a class="btn btn-outline-secondary" href="{{ url_for('admin.hospitals') }}">Cancel</a></div>
-</form></div></div>
+<a class="small" href="{{ url_for('admin.hospitals') }}"><i class="bi bi-arrow-left" aria-hidden="true"></i> Hospitals</a>
+<div class="page-head mt-2"><div><h1 class="page-title">{{ profile.hospital_name if hospital and profile else 'Add a hospital' }}</h1>
+  <p class="page-sub">{{ 'Hospital account and its location for SOS routing.' if hospital else 'The hospital signs in with these details. Share the password privately.' }}</p></div></div>
+<form method="post" novalidate>{{ csrf() }}
+<div class="row g-4">
+  <div class="col-lg-6"><section class="card h-100" aria-labelledby="accTitle"><div class="card-header" id="accTitle">Hospital and contact</div><div class="card-body">
+    <div class="mb-3">{{ input('hospital_name', 'Hospital name', maxlength=160, attrs='required') }}</div>
+    <div class="mb-3">{{ input('contact_name', "Contact person's name", maxlength=120, attrs='required') }}</div>
+    <div class="mb-3">{% if hospital %}<label class="form-label">Login email</label><input class="form-control" value="{{ hospital.email }}" disabled>{% else %}{{ input('email', 'Login email', type='email', attrs='required autocomplete="off"') }}{% endif %}</div>
+    <div class="mb-3">{{ input('phone', 'Emergency phone', maxlength=20, help='Shown to patients whose SOS this hospital accepts, so they can call.', attrs='required') }}</div>
+    {% if not hospital %}<div class="mb-0">{{ input('password', 'Initial password', type='password', help='Use a strong password and share it privately.', attrs='required autocomplete="new-password"') }}</div>{% endif %}
+  </div></section></div>
+  <div class="col-lg-6"><section class="card h-100" aria-labelledby="locTitle"><div class="card-header" id="locTitle">Location for nearest-hospital SOS</div><div class="card-body">
+    <div class="mb-3"><label class="form-label" for="h-address">Address</label>
+      <textarea class="form-control{% if errors.address %} is-invalid{% endif %}" id="h-address" name="address" rows="2" maxlength="400" required>{{ form.get('address', '') }}</textarea>
+      {% if errors.address %}<div class="invalid-feedback">{{ errors.address }}</div>{% else %}<div class="form-text">The map position is looked up from this address (OpenStreetMap). Only the address is sent.</div>{% endif %}</div>
+    {% if profile and profile.has_location %}
+    <div class="alert alert-success small mb-3"><b>Location set</b> ({{ 'looked up from the address' if profile.location_source == 'geocoded' else 'entered manually' }}):
+      {{ '%.6f'|format(profile.latitude|float) }}, {{ '%.6f'|format(profile.longitude|float) }}
+      {% if profile.location_label %}<div class="text-muted">{{ profile.location_label }}</div>{% endif %}
+      <a target="_blank" rel="noopener" href="https://www.openstreetmap.org/?mlat={{ profile.latitude }}&mlon={{ profile.longitude }}#map=16/{{ profile.latitude }}/{{ profile.longitude }}">Check on the map</a></div>
+    {% elif hospital %}
+    <div class="alert alert-warning small mb-3"><b>No location yet.</b> SOS requests reach this hospital only after nearer hospitals have had a chance to respond. Enter its coordinates below.</div>
+    {% endif %}
+    {% if errors.location %}<div class="alert alert-danger small" role="alert">{{ errors.location }}</div>{% endif %}
+    <fieldset><legend class="form-label fs-6 mb-1">Coordinates <span class="text-muted fw-normal">(optional – overrides the lookup)</span></legend>
+      <div class="row g-2"><div class="col-6">{{ input('latitude', 'Latitude', attrs='inputmode="decimal" placeholder="15.418347"') }}</div>
+        <div class="col-6">{{ input('longitude', 'Longitude', attrs='inputmode="decimal" placeholder="75.048771"') }}</div></div>
+      <div class="form-text">In Google Maps, right-click the hospital and click the numbers at the top of the menu to copy them.</div></fieldset>
+    {% if hospital %}<div class="form-check mt-3"><input class="form-check-input" type="checkbox" name="lookup" value="1" id="lookup"><label class="form-check-label" for="lookup">Look up the location from the address again</label></div>{% endif %}
+  </div></section></div>
+</div>
+<div class="d-flex gap-2 mt-4"><button class="btn btn-primary" type="submit">{{ 'Save changes' if hospital else 'Create hospital account' }}</button>
+  <a class="btn btn-outline-secondary" href="{{ url_for('admin.hospitals') }}">Cancel</a></div>
+</form>
 {% endblock %}

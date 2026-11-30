@@ -51,8 +51,17 @@
 <li><b>Chat</b>: collects onset, severity, course and history in up to three questions. The final assessment always runs on the patient's own words.</li>
 </ol>
 
-<h2 id="sos">Emergency SOS</h2>
-<p>A request stores location (GPS with accuracy, typed text, or none), a message and a snapshot of the details the user allowed to be shared. All active hospitals and administrators are notified. A hospital claims a request with a single conditional <code>UPDATE … WHERE status='open' AND assigned_hospital_id IS NULL</code>, so exactly one hospital can accept it. Voice SOS uses the browser's Web Speech API with an always-on listener while enabled; a wake phrase starts a ten-second, cancellable countdown before the request is sent.</p>
+<h2 id="sos">Emergency SOS and nearest-hospital routing</h2>
+<p>A request stores the location (GPS with accuracy, typed text, or none), a message and a snapshot of the details the user allowed to be shared.</p>
+<ul>
+<li><b>Routing:</b> with a GPS location, every active hospital is ranked by great-circle (Haversine) distance from the patient, computed inside HealthBridge. The ranking is stored with the request. The nearest hospital is alerted first; hospitals without a known location are ranked last.</li>
+<li><b>Escalation:</b> if nobody has accepted after {{ (config.SOS_ESCALATE_SECONDS / 60)|round(1)|replace('.0', '') }} minutes, the next nearest hospital is alerted as well, and so on through the list, so a request never waits on one silent hospital. Escalation is evaluated whenever the request is viewed (the patient's request page polls every 8 seconds) and on hospital and admin dashboards, so it needs no background worker; <code>flask --app run escalate-sos</code> can also run it from a scheduler.</li>
+<li><b>Fallback:</b> without a GPS location, or when no hospital has a known location, every hospital is alerted at once.</li>
+<li><b>Visibility:</b> a hospital sees an unclaimed request only once it has been alerted, and sees the patient's health details only after accepting. A hospital claims a request with a single conditional <code>UPDATE … WHERE status='open' AND assigned_hospital_id IS NULL</code>, so exactly one hospital can accept it.</li>
+<li><b>Hospital locations:</b> looked up from the address with OpenStreetMap's Nominatim geocoder when an administrator saves a hospital (or with <code>flask --app run locate-hospitals</code>); the matched place is shown for confirmation and coordinates can be entered by hand.</li>
+<li><b>Patient view:</b> the Emergency page lists the nearest hospitals once location is available; the countdown names the hospital being alerted; the request page shows who was alerted, a countdown to the next escalation, and – once accepted – the hospital's phone number and directions.</li>
+</ul>
+<p>Voice SOS uses the browser's Web Speech API with an always-on listener while enabled; a wake phrase starts a ten-second, cancellable countdown before the request is sent.</p>
 
 <h2 id="data">Data model</h2>
 <p>25 tables. The main ones:</p>
@@ -77,7 +86,9 @@
 <tr><td><code>GET /doctors/&lt;id&gt;/api/slots</code></td><td>Open slots for a date</td></tr>
 <tr><td><code>GET /health/api/data</code></td><td>Chart data for the signed-in patient</td></tr>
 <tr><td><code>GET /medications/api/due</code></td><td>Reminders that are due now</td></tr>
-<tr><td><code>POST /emergency/request</code></td><td>Create an SOS request</td></tr>
+<tr><td><code>POST /emergency/request</code></td><td>Create an SOS request (routed to the nearest hospital)</td></tr>
+<tr><td><code>GET /emergency/&lt;id&gt;/status</code></td><td>Live status of a request; escalates to the next nearest hospital when due</td></tr>
+<tr><td><code>GET /emergency/api/nearby?lat=&amp;lon=</code></td><td>The three nearest hospitals to a position (not stored)</td></tr>
 <tr><td><code>GET /healthz</code></td><td>Liveness and database check (no data)</td></tr></tbody></table>
 
 <h2 id="deploy">Deployment</h2>

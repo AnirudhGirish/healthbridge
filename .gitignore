@@ -21,3 +21,6 @@ htmlcov/
 
 # macOS
 .DS_Store
+
+# personal tool notes
+.commandcode/

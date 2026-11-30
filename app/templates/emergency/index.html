@@ -13,6 +13,7 @@
     <p>If someone's life may be in danger, call 112 first. Then use SOS so hospitals have your location and medical details.</p>
     <a class="call-112" href="tel:112"><i class="bi bi-telephone-fill" aria-hidden="true"></i> Call 112, India's emergency number</a>
     <button type="button" class="sos-button" data-sos-trigger aria-describedby="sosHint">SOS<small>Tap to send</small></button>
+    <p class="text-center fw-bold text-white mb-1" id="sosNearest" aria-live="polite"></p>
     <p class="small text-center mb-0" id="sosHint">After you tap, you have 5 seconds to cancel before it is sent.</p>
   </section>
 
@@ -63,6 +64,14 @@
     </section>
   </div>
   <div class="col-lg-5">
+    <section class="card mb-4" aria-labelledby="nearTitle" id="nearestCard" data-nearby-url="{{ url_for('emergency.nearby') }}">
+      <div class="card-header" id="nearTitle">Nearest hospitals</div>
+      <div class="card-body">
+        <p class="small text-muted" id="nearestHint">Your SOS goes to the nearest hospital first. If it doesn't accept within {{ (config.SOS_ESCALATE_SECONDS / 60)|round(1)|replace('.0', '') }} minutes, the next nearest is alerted too.</p>
+        <ol class="list-unstyled mb-0" id="nearestList" aria-live="polite"></ol>
+        <button type="button" class="btn btn-outline-primary btn-sm" id="nearestBtn"><i class="bi bi-geo-alt" aria-hidden="true"></i> Show the hospitals nearest to me</button>
+      </div>
+    </section>
     <section class="card mb-4" aria-labelledby="shareTitle">
       <div class="card-header d-flex justify-content-between align-items-center"><span id="shareTitle">What hospitals will see</span><a class="small fw-normal" href="{{ url_for('settings.index') }}#privacy">Change</a></div>
       <div class="card-body">
@@ -85,9 +94,9 @@
       <div class="card-header" id="nextTitle">What happens after you send it</div>
       <div class="card-body">
         <ol class="steps-plain">
-          <li>Every hospital on HealthBridge and its administrators are alerted straight away.</li>
-          <li>The first hospital to accept sees your location and the details above.</li>
-          <li>You see who accepted and their updates on the request page.</li>
+          <li>The nearest hospital is alerted straight away (with GPS; without it, every hospital is alerted).</li>
+          <li>If it hasn't accepted within {{ (config.SOS_ESCALATE_SECONDS / 60)|round(1)|replace('.0', '') }} minutes, the next nearest is alerted too, and so on.</li>
+          <li>The hospital that accepts sees your location and the details above, and you get its phone number and directions.</li>
         </ol>
         <p class="small text-muted mb-0">HealthBridge does not send ambulances, and a hospital response is not guaranteed.</p>
       </div>

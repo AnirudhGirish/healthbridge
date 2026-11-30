@@ -1,11 +1,40 @@
 {% extends "layout.html" %}
 {% from "partials/macros.html" import status_badge, post_button %}
 {% block title %}Emergency request{% endblock %}
+{% block scripts %}<script src="{{ asset('js/emergency_status.js') }}" defer></script>{% endblock %}
 {% block content %}
 <a class="small" href="{{ url_for('emergency.index') }}"><i class="bi bi-arrow-left"></i> Emergency</a>
 <h1 class="page-title mt-2">Emergency request #{{ e.id }}</h1>
-<div class="alert alert-danger"><h2 class="h5"><i class="bi bi-telephone-fill"></i> Call 112 for immediate help</h2>
-  Your request has been <b>sent to the hospitals registered on HealthBridge</b> and to its administrators{% if e.assigned_hospital %}, and <b>{{ e.assigned_hospital.hospital_profile.hospital_name if e.assigned_hospital.hospital_profile else 'a hospital' }} has accepted it</b>{% else %}. No hospital has accepted it yet{% endif %}. <b>HealthBridge does not dispatch ambulances.</b> If you need urgent help, call <a class="alert-link fw-bold" href="tel:112">112</a> (India Emergency Response Support System) right now.</div>
+{% set acc = info.accepted %}
+<section class="sos-panel {{ 'sos-main' if not acc else '' }} mb-4" id="sosStatus" aria-live="polite"
+         data-status-url="{{ url_for('emergency.status', request_id=e.id) }}" data-active="{{ '1' if e.status in ('open', 'acknowledged', 'in_progress') else '0' }}"
+         data-signature="{{ e.status }}|{{ acc.hospital_id if acc else '' }}|{{ info.alerted_count or '' }}">
+  {% if acc %}
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+      <div><p class="mb-1 text-muted">Accepted {% if e.assigned_at %}at {{ e.assigned_at|dt('%I:%M %p') }}{% endif %}</p>
+        <h2 class="h4 mb-1">{{ acc.name }} is handling your request</h2>
+        <p class="mb-0">{% if acc.distance_km is not none %}{{ acc.distance_km }} km away. {% endif %}{{ acc.address or '' }}</p>
+        {% if info.hospital_note %}<p class="mt-2 mb-0"><b>Update from the hospital:</b> {{ info.hospital_note }}</p>{% endif %}</div>
+      <div class="d-flex flex-column gap-2">
+        {% if acc.phone %}<a class="btn btn-primary btn-lg" href="tel:{{ acc.phone|replace(' ', '') }}"><i class="bi bi-telephone-fill" aria-hidden="true"></i> Call {{ acc.name|truncate(28) }}</a>{% endif %}
+        {% if acc.directions_url %}<a class="btn btn-outline-secondary" target="_blank" rel="noopener" href="{{ acc.directions_url }}"><i class="bi bi-sign-turn-right" aria-hidden="true"></i> Directions</a>{% endif %}
+      </div>
+    </div>
+  {% elif e.status == 'open' %}
+    <h2>{% if info.routed %}Sent to the nearest hospital{% else %}Sent to all hospitals on HealthBridge{% endif %}</h2>
+    {% if info.routed %}
+      <ul class="list-unstyled mb-2">{% for h in info.alerted %}<li class="mb-1"><b class="text-white">{{ h.name }}</b>{% if h.distance_km is not none %}, {{ h.distance_km }} km away{% endif %}{% if h.phone %} – <a class="text-white" href="tel:{{ h.phone|replace(' ', '') }}">{{ h.phone }}</a>{% endif %}</li>{% endfor %}</ul>
+      <p class="small mb-3">Waiting for a hospital to accept.{% if info.next_escalation_in is not none %} If nobody accepts, the next nearest hospital is alerted in <span id="nextIn" data-seconds="{{ info.next_escalation_in }}">{{ (info.next_escalation_in // 60) }}:{{ '%02d'|format(info.next_escalation_in % 60) }}</span>.{% elif info.alerted_count == info.total_hospitals %} Every hospital on HealthBridge has now been alerted.{% endif %}</p>
+    {% else %}
+      <p class="small mb-3">{% if e.location_source != 'gps' %}Your GPS location wasn't available, so the nearest hospital couldn't be worked out. {% endif %}Every hospital on HealthBridge has been alerted. The first to accept will appear here.</p>
+    {% endif %}
+    <a class="call-112" href="tel:112"><i class="bi bi-telephone-fill" aria-hidden="true"></i> In danger right now? Call 112</a>
+  {% else %}
+    <h2 class="h5 mb-1">This request is {{ e.status.replace('_', ' ') }}.</h2>
+    <p class="mb-0 text-muted">If you need help again, send a new SOS or call 112.</p>
+  {% endif %}
+  <p class="small mt-3 mb-0 {{ '' if acc or e.status != 'open' else 'opacity-75' }}">HealthBridge does not dispatch ambulances. This page updates by itself.</p>
+</section>
 <div class="row g-4">
   <div class="col-lg-6"><div class="card"><div class="card-header d-flex justify-content-between"><span>Request details</span>{{ status_badge(e.status) }}</div><div class="card-body">
     <dl class="row mb-0">

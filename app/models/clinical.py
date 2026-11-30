@@ -184,6 +184,11 @@ class EmergencyRequest(TimestampMixin, db.Model):
     assigned_hospital_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"), index=True)
     assigned_at = db.Column(db.DateTime)
     hospital_note = db.Column(db.String(500))
+    # Nearest-hospital routing: hospitals ranked by distance when the SOS was sent
+    # ([{"hospital_id", "name", "distance_km" | None}]) and how many of them have been alerted so far.
+    # An empty list means "no GPS location": every hospital is alerted at once.
+    routing = db.Column(db.JSON)
+    alert_level = db.Column(db.Integer, nullable=False, default=0)
     assigned_hospital = db.relationship("User", foreign_keys=[assigned_hospital_id])
     handled_by_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"))
     user = db.relationship("User", foreign_keys=[user_id],

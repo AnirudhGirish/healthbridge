@@ -103,6 +103,8 @@ class Config:
     APP_TIMEZONE = os.environ.get("APP_TIMEZONE", "Asia/Kolkata")
     SUPPORT_EMAIL = os.environ.get("SUPPORT_EMAIL", "")
     EMERGENCY_NUMBER = "112"
+    # Nearest-hospital SOS: if nobody accepts within this many seconds, alert the next nearest hospital
+    SOS_ESCALATE_SECONDS = int(os.environ.get("SOS_ESCALATE_SECONDS", "120"))
 
     @classmethod
     def mail_configured(cls):
